@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API测试</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #fafafa;
+        }
+        
+        .test-section h3 {
+            margin-top: 0;
+            color: #555;
+        }
+        
+        .btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        
+        .btn-success {
+            background-color: #28a745;
+        }
+        
+        .btn-success:hover {
+            background-color: #1e7e34;
+        }
+        
+        .btn-warning {
+            background-color: #ffc107;
+            color: #212529;
+        }
+        
+        .btn-warning:hover {
+            background-color: #e0a800;
+        }
+        
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        
+        .result {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .result.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .result.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .result.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .loading {
+            display: none;
+            color: #007bff;
+        }
+        
+        .url-input {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 API接口测试</h1>
+        
+        <div class="test-section">
+            <h3>📊 基础API测试</h3>
+            <input type="text" id="baseUrl" class="url-input" value="http://localhost:8080" placeholder="基础URL">
+            <button class="btn btn-success" onclick="testBasicAPIs()">测试基础API</button>
+            <div id="basicResult" class="result" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔄 同步API测试</h3>
+            <button class="btn btn-warning" onclick="testSyncAPIs()">测试同步API</button>
+            <button class="btn btn-danger" onclick="testForceRegenerate()">测试强制重新生成</button>
+            <div class="loading" id="syncLoading">正在测试API，请稍候...</div>
+            <div id="syncResult" class="result" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>👥 用户API测试</h3>
+            <button class="btn btn-success" onclick="testUserAPIs()">测试用户API</button>
+            <div id="userResult" class="result" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔍 详细测试</h3>
+            <input type="text" id="testUrl" class="url-input" placeholder="输入要测试的URL">
+            <button class="btn btn-info" onclick="testCustomURL()">测试自定义URL</button>
+            <div id="customResult" class="result" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script>
+        function getBaseUrl() {
+            return document.getElementById('baseUrl').value || 'http://localhost:8080';
+        }
+
+        async function testBasicAPIs() {
+            const resultDiv = document.getElementById('basicResult');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = '开始测试基础API...\n';
+            
+            const baseUrl = getBaseUrl();
+            const tests = [
+                { name: '同步统计API', url: `${baseUrl}/api/sync/statistics`, method: 'GET' },
+                { name: '同步状态API', url: `${baseUrl}/api/sync/status`, method: 'GET' },
+                { name: '用户列表API', url: `${baseUrl}/api/users`, method: 'GET' }
+            ];
+            
+            for (const test of tests) {
+                try {
+                    resultDiv.textContent += `\n测试: ${test.name}\nURL: ${test.url}\n`;
+                    
+                    const response = await fetch(test.url, {
+                        method: test.method,
+                        headers: {
+                            'Content-Type': 'application/json'
+                        }
+                    });
+                    
+                    resultDiv.textContent += `状态: ${response.status} ${response.statusText}\n`;
+                    resultDiv.textContent += `Content-Type: ${response.headers.get('content-type')}\n`;
+                    
+                    if (response.ok) {
+                        const data = await response.json();
+                        resultDiv.textContent += `响应: ${JSON.stringify(data, null, 2).substring(0, 200)}...\n`;
+                        resultDiv.textContent += '✅ 成功\n';
+                    } else {
+                        const errorText = await response.text();
+                        resultDiv.textContent += `错误: ${errorText.substring(0, 200)}...\n`;
+                        resultDiv.textContent += '❌ 失败\n';
+                    }
+                } catch (error) {
+                    resultDiv.textContent += `异常: ${error.message}\n`;
+                    resultDiv.textContent += '❌ 失败\n';
+                }
+            }
+            
+            resultDiv.className = 'result success';
+        }
+
+        async function testSyncAPIs() {
+            const resultDiv = document.getElementById('syncResult');
+            const loadingDiv = document.getElementById('syncLoading');
+            
+            loadingDiv.style.display = 'block';
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = '开始测试同步API...\n';
+            
+            const baseUrl = getBaseUrl();
+            
+            try {
+                resultDiv.textContent += `\n测试: 手动触发同步\nURL: ${baseUrl}/api/sync/trigger\n`;
+                
+                const response = await fetch(`${baseUrl}/api/sync/trigger`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                resultDiv.textContent += `状态: ${response.status} ${response.statusText}\n`;
+                resultDiv.textContent += `Content-Type: ${response.headers.get('content-type')}\n`;
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.textContent += `响应: ${JSON.stringify(data, null, 2)}\n`;
+                    resultDiv.textContent += '✅ 同步成功\n';
+                    resultDiv.className = 'result success';
+                } else {
+                    const errorText = await response.text();
+                    resultDiv.textContent += `错误: ${errorText}\n`;
+                    resultDiv.textContent += '❌ 同步失败\n';
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent += `异常: ${error.message}\n`;
+                resultDiv.textContent += '❌ 同步失败\n';
+                resultDiv.className = 'result error';
+            } finally {
+                loadingDiv.style.display = 'none';
+            }
+        }
+
+        async function testForceRegenerate() {
+            if (!confirm('⚠️ 警告：此操作将删除所有现有数据并重新生成！\n\n确定要继续吗？')) {
+                return;
+            }
+            
+            const resultDiv = document.getElementById('syncResult');
+            const loadingDiv = document.getElementById('syncLoading');
+            
+            loadingDiv.style.display = 'block';
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = '开始测试强制重新生成...\n';
+            
+            const baseUrl = getBaseUrl();
+            
+            try {
+                resultDiv.textContent += `\n测试: 强制重新生成数据\nURL: ${baseUrl}/api/sync/force-regenerate\n`;
+                
+                const response = await fetch(`${baseUrl}/api/sync/force-regenerate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                resultDiv.textContent += `状态: ${response.status} ${response.statusText}\n`;
+                resultDiv.textContent += `Content-Type: ${response.headers.get('content-type')}\n`;
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.textContent += `响应: ${JSON.stringify(data, null, 2)}\n`;
+                    resultDiv.textContent += '✅ 强制重新生成成功\n';
+                    resultDiv.className = 'result success';
+                } else {
+                    const errorText = await response.text();
+                    resultDiv.textContent += `错误: ${errorText}\n`;
+                    resultDiv.textContent += '❌ 强制重新生成失败\n';
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent += `异常: ${error.message}\n`;
+                resultDiv.textContent += '❌ 强制重新生成失败\n';
+                resultDiv.className = 'result error';
+            } finally {
+                loadingDiv.style.display = 'none';
+            }
+        }
+
+        async function testUserAPIs() {
+            const resultDiv = document.getElementById('userResult');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = '开始测试用户API...\n';
+            
+            const baseUrl = getBaseUrl();
+            
+            try {
+                resultDiv.textContent += `\n测试: 获取用户列表\nURL: ${baseUrl}/api/users\n`;
+                
+                const response = await fetch(`${baseUrl}/api/users`, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                resultDiv.textContent += `状态: ${response.status} ${response.statusText}\n`;
+                resultDiv.textContent += `Content-Type: ${response.headers.get('content-type')}\n`;
+                
+                if (response.ok) {
+                    const users = await response.json();
+                    resultDiv.textContent += `用户数量: ${users.length}\n`;
+                    if (users.length > 0) {
+                        resultDiv.textContent += `第一个用户: ${JSON.stringify(users[0], null, 2)}\n`;
+                    }
+                    resultDiv.textContent += '✅ 获取用户列表成功\n';
+                    resultDiv.className = 'result success';
+                } else {
+                    const errorText = await response.text();
+                    resultDiv.textContent += `错误: ${errorText}\n`;
+                    resultDiv.textContent += '❌ 获取用户列表失败\n';
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent += `异常: ${error.message}\n`;
+                resultDiv.textContent += '❌ 获取用户列表失败\n';
+                resultDiv.className = 'result error';
+            }
+        }
+
+        async function testCustomURL() {
+            const url = document.getElementById('testUrl').value;
+            if (!url) {
+                alert('请输入要测试的URL');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('customResult');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result info';
+            resultDiv.textContent = `开始测试自定义URL: ${url}\n`;
+            
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                
+                resultDiv.textContent += `状态: ${response.status} ${response.statusText}\n`;
+                resultDiv.textContent += `Content-Type: ${response.headers.get('content-type')}\n`;
+                
+                const responseText = await response.text();
+                resultDiv.textContent += `响应内容: ${responseText.substring(0, 500)}...\n`;
+                
+                if (response.ok) {
+                    resultDiv.textContent += '✅ 请求成功\n';
+                    resultDiv.className = 'result success';
+                } else {
+                    resultDiv.textContent += '❌ 请求失败\n';
+                    resultDiv.className = 'result error';
+                }
+            } catch (error) {
+                resultDiv.textContent += `异常: ${error.message}\n`;
+                resultDiv.textContent += '❌ 请求失败\n';
+                resultDiv.className = 'result error';
+            }
+        }
+
+        // 页面加载时自动测试基础API
+        window.onload = function() {
+            testBasicAPIs();
+        };
+    </script>
+</body>
+</html>
+
+
+
+

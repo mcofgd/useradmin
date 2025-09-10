@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据同步管理</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .sync-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #fafafa;
+        }
+        
+        .sync-section h3 {
+            margin-top: 0;
+            color: #555;
+        }
+        
+        .btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        
+        .btn-success {
+            background-color: #28a745;
+        }
+        
+        .btn-success:hover {
+            background-color: #1e7e34;
+        }
+        
+        .btn-info {
+            background-color: #17a2b8;
+        }
+        
+        .btn-info:hover {
+            background-color: #138496;
+        }
+        
+        .status {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            white-space: pre-line;
+        }
+        
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .loading {
+            display: none;
+            color: #007bff;
+        }
+        
+        .feature-list {
+            list-style-type: none;
+            padding: 0;
+        }
+        
+        .feature-list li {
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .feature-list li:before {
+            content: "✓ ";
+            color: #28a745;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔄 数据同步管理</h1>
+        
+        <div class="sync-section">
+            <h3>📊 数据统计</h3>
+            <button class="btn btn-info" onclick="getStatistics()">获取数据统计</button>
+            <button class="btn btn-info" onclick="getSyncStatus()">检查同步状态</button>
+            <button class="btn btn-info" onclick="validateData()">验证数据一致性</button>
+            <div id="statisticsStatus" class="status" style="display: none;"></div>
+        </div>
+        
+        <div class="sync-section">
+            <h3>🔄 数据同步操作</h3>
+            <button class="btn btn-success" onclick="triggerSync()">同步数据库（清空后导入界面数据）</button>
+            <button class="btn btn-info" onclick="syncFromInterface()">从界面数据同步到数据库</button>
+            <button class="btn btn-danger" onclick="forceRegenerate()" style="background-color: #dc3545;">重置3000条数据（同步重置考勤记录）</button>
+            <div class="loading" id="syncLoading">正在同步数据，请稍候...</div>
+            <div id="syncStatus" class="status" style="display: none;"></div>
+        </div>
+        
+        <div class="sync-section">
+            <h3>✨ 功能特性</h3>
+            <ul class="feature-list">
+                <li>清空数据库后导入界面数据</li>
+                <li>自动生成3000条用户数据</li>
+                <li>智能生成考勤记录（最近30天）</li>
+                <li>重置3000条数据时同步重置考勤记录</li>
+                <li>定时同步（每天凌晨2点）</li>
+                <li>支持手动触发同步</li>
+                <li>实时数据统计</li>
+                <li>考勤状态智能分配</li>
+            </ul>
+        </div>
+        
+        <div class="sync-section">
+            <h3>📝 使用说明</h3>
+            <p><strong>同步数据库：</strong>清空数据库后将界面数据导入数据库</p>
+            <p><strong>从界面数据同步：</strong>专门用于从界面数据同步到数据库</p>
+            <p><strong>重置3000条数据：</strong>重置用户数据并同步重置考勤记录</p>
+            <p><strong>自动同步：</strong>系统会在每天凌晨2点自动执行数据同步</p>
+            <p><strong>数据统计：</strong>查看当前数据库中的用户和考勤记录数量</p>
+            <p><strong>API接口：</strong></p>
+            <ul>
+                <li>POST /api/sync/trigger - 触发数据同步（清空后导入界面数据）</li>
+                <li>POST /api/sync/sync-from-interface - 从界面数据同步到数据库</li>
+                <li>POST /api/sync/force-regenerate - 强制重新生成数据</li>
+                <li>GET /api/sync/statistics - 获取数据统计</li>
+                <li>GET /api/sync/status - 检查同步状态</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // 获取数据统计
+        function getStatistics() {
+            fetch('/api/sync/statistics')
+                .then(response => response.json())
+                .then(data => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    if (data.success) {
+                        statusDiv.className = 'status success';
+                        statusDiv.textContent = data.data;
+                    } else {
+                        statusDiv.className = 'status error';
+                        statusDiv.textContent = '获取统计信息失败: ' + data.message;
+                    }
+                    statusDiv.style.display = 'block';
+                })
+                .catch(error => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = '请求失败: ' + error.message;
+                    statusDiv.style.display = 'block';
+                });
+        }
+
+        // 检查同步状态
+        function getSyncStatus() {
+            fetch('/api/sync/status')
+                .then(response => response.json())
+                .then(data => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    if (data.success) {
+                        statusDiv.className = 'status info';
+                        statusDiv.textContent = '状态: ' + data.status + '\n' + data.statistics;
+                    } else {
+                        statusDiv.className = 'status error';
+                        statusDiv.textContent = '检查状态失败: ' + data.message;
+                    }
+                    statusDiv.style.display = 'block';
+                })
+                .catch(error => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = '请求失败: ' + error.message;
+                    statusDiv.style.display = 'block';
+                });
+        }
+
+        // 触发数据同步
+        function triggerSync() {
+            if (!confirm('⚠️ 确认：此操作将清空数据库并重新导入3000条用户数据！\n\n确定要继续吗？')) {
+                return;
+            }
+            
+            const loadingDiv = document.getElementById('syncLoading');
+            const statusDiv = document.getElementById('syncStatus');
+            
+            loadingDiv.style.display = 'block';
+            loadingDiv.textContent = '正在清空数据库并重新导入数据，请稍候...';
+            statusDiv.style.display = 'none';
+            
+            fetch('/api/sync/trigger', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                loadingDiv.style.display = 'none';
+                if (data.success) {
+                    statusDiv.className = 'status success';
+                    statusDiv.textContent = data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                }
+                statusDiv.style.display = 'block';
+                
+                // 重新获取统计信息
+                setTimeout(() => {
+                    getStatistics();
+                }, 1000);
+            })
+            .catch(error => {
+                loadingDiv.style.display = 'none';
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '请求失败: ' + error.message;
+                statusDiv.style.display = 'block';
+            });
+        }
+
+        // 验证数据一致性
+        function validateData() {
+            fetch('/api/sync/validate')
+                .then(response => response.json())
+                .then(data => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    if (data.success) {
+                        statusDiv.className = 'status info';
+                        statusDiv.textContent = data.data;
+                    } else {
+                        statusDiv.className = 'status error';
+                        statusDiv.textContent = '数据验证失败: ' + data.message;
+                    }
+                    statusDiv.style.display = 'block';
+                })
+                .catch(error => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = '请求失败: ' + error.message;
+                    statusDiv.style.display = 'block';
+                });
+        }
+
+        // 从界面数据同步到数据库
+        function syncFromInterface() {
+            if (!confirm('⚠️ 确认：此操作将清空数据库并导入界面数据！\n\n确定要继续吗？')) {
+                return;
+            }
+            
+            const loadingDiv = document.getElementById('syncLoading');
+            const statusDiv = document.getElementById('syncStatus');
+            
+            loadingDiv.style.display = 'block';
+            statusDiv.style.display = 'none';
+            
+            fetch('/api/sync/sync-from-interface', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                loadingDiv.style.display = 'none';
+                if (data.success) {
+                    statusDiv.className = 'status success';
+                    statusDiv.textContent = data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                }
+                statusDiv.style.display = 'block';
+                
+                // 重新获取统计信息
+                setTimeout(() => {
+                    getStatistics();
+                }, 1000);
+            })
+            .catch(error => {
+                loadingDiv.style.display = 'none';
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '请求失败: ' + error.message;
+                statusDiv.style.display = 'block';
+            });
+        }
+
+        // 强制重新生成数据
+        function forceRegenerate() {
+            if (!confirm('⚠️ 警告：此操作将删除所有现有数据并重新生成！\n\n确定要继续吗？')) {
+                return;
+            }
+            
+            const loadingDiv = document.getElementById('syncLoading');
+            const statusDiv = document.getElementById('syncStatus');
+            
+            loadingDiv.style.display = 'block';
+            statusDiv.style.display = 'none';
+            
+            fetch('/api/sync/force-regenerate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                loadingDiv.style.display = 'none';
+                if (data.success) {
+                    statusDiv.className = 'status success';
+                    statusDiv.textContent = data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                } else {
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                }
+                statusDiv.style.display = 'block';
+                
+                // 重新获取统计信息
+                setTimeout(() => {
+                    getStatistics();
+                }, 1000);
+            })
+            .catch(error => {
+                loadingDiv.style.display = 'none';
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '请求失败: ' + error.message;
+                statusDiv.style.display = 'block';
+            });
+        }
+
+        // 页面加载时自动获取统计信息
+        window.onload = function() {
+            getStatistics();
+        };
+    </script>
+</body>
+</html>

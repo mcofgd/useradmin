@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据同步修复测试</title>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #fafafa;
+        }
+        
+        .test-section h3 {
+            margin-top: 0;
+            color: #555;
+        }
+        
+        .btn {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        
+        .btn-success {
+            background-color: #28a745;
+        }
+        
+        .btn-success:hover {
+            background-color: #1e7e34;
+        }
+        
+        .btn-danger {
+            background-color: #dc3545;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c82333;
+        }
+        
+        .status {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            white-space: pre-line;
+        }
+        
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.info {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .loading {
+            display: none;
+            color: #007bff;
+        }
+        
+        .progress {
+            width: 100%;
+            height: 20px;
+            background-color: #f0f0f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px 0;
+        }
+        
+        .progress-bar {
+            height: 100%;
+            background-color: #007bff;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 数据同步修复测试</h1>
+        
+        <div class="test-section">
+            <h3>📊 当前数据状态</h3>
+            <button class="btn btn-success" onclick="getStatistics()">获取数据统计</button>
+            <button class="btn btn-success" onclick="validateData()">验证数据一致性</button>
+            <div id="statisticsStatus" class="status" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>🔄 修复后的同步功能测试</h3>
+            <p><strong>测试说明：</strong>修复了重复用户名约束问题，改进了异常处理机制，优化了考勤记录同步逻辑。</p>
+            
+            <button class="btn btn-danger" onclick="testSyncData()">测试同步数据库（清空后导入）</button>
+            <button class="btn btn-danger" onclick="testForceRegenerate()">测试重置3000条数据</button>
+            <button class="btn btn-success" onclick="testSyncFromInterface()">测试从界面数据同步</button>
+            
+            <div class="loading" id="syncLoading">正在同步数据，请稍候...</div>
+            <div class="progress" id="progressBar" style="display: none;">
+                <div class="progress-bar" id="progressBarFill"></div>
+            </div>
+            <div id="syncStatus" class="status" style="display: none;"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>✨ 修复内容</h3>
+            <ul>
+                <li>✅ 修复了重复用户名约束冲突问题</li>
+                <li>✅ 改进了中文姓名生成算法，增加更多变化</li>
+                <li>✅ 优化了异常处理机制，确保事务正确回滚</li>
+                <li>✅ 改进了考勤记录同步逻辑，增加错误统计</li>
+                <li>✅ 使用权重分布生成考勤状态，更符合实际情况</li>
+                <li>✅ 增加了重试机制和失败处理</li>
+                <li>✅ 改进了用户界面提示信息</li>
+            </ul>
+        </div>
+        
+        <div class="test-section">
+            <h3>📝 测试步骤</h3>
+            <ol>
+                <li>点击"获取数据统计"查看当前数据状态</li>
+                <li>点击"验证数据一致性"检查数据完整性</li>
+                <li>点击"测试同步数据库"验证修复效果</li>
+                <li>观察控制台输出，确认没有重复用户名错误</li>
+                <li>检查考勤记录是否与用户数据保持一致</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        // 获取数据统计
+        function getStatistics() {
+            fetch('/api/sync/statistics')
+                .then(response => response.json())
+                .then(data => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    if (data.success) {
+                        statusDiv.className = 'status success';
+                        statusDiv.textContent = data.data;
+                    } else {
+                        statusDiv.className = 'status error';
+                        statusDiv.textContent = '获取统计信息失败: ' + data.message;
+                    }
+                    statusDiv.style.display = 'block';
+                })
+                .catch(error => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = '请求失败: ' + error.message;
+                    statusDiv.style.display = 'block';
+                });
+        }
+
+        // 验证数据一致性
+        function validateData() {
+            fetch('/api/sync/validate')
+                .then(response => response.json())
+                .then(data => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    if (data.success) {
+                        statusDiv.className = 'status info';
+                        statusDiv.textContent = data.data;
+                    } else {
+                        statusDiv.className = 'status error';
+                        statusDiv.textContent = '数据验证失败: ' + data.message;
+                    }
+                    statusDiv.style.display = 'block';
+                })
+                .catch(error => {
+                    const statusDiv = document.getElementById('statisticsStatus');
+                    statusDiv.className = 'status error';
+                    statusDiv.textContent = '请求失败: ' + error.message;
+                    statusDiv.style.display = 'block';
+                });
+        }
+
+        // 测试同步数据库
+        function testSyncData() {
+            if (!confirm('⚠️ 测试确认：此操作将清空数据库并重新导入3000条用户数据！\n\n确定要继续测试吗？')) {
+                return;
+            }
+            
+            const loadingDiv = document.getElementById('syncLoading');
+            const statusDiv = document.getElementById('syncStatus');
+            const progressBar = document.getElementById('progressBar');
+            const progressBarFill = document.getElementById('progressBarFill');
+            
+            loadingDiv.style.display = 'block';
+            loadingDiv.textContent = '正在清空数据库并重新导入数据，请稍候...';
+            statusDiv.style.display = 'none';
+            progressBar.style.display = 'block';
+            progressBarFill.style.width = '0%';
+            
+            // 模拟进度
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 10;
+                if (progress > 90) progress = 90;
+                progressBarFill.style.width = progress + '%';
+            }, 500);
+            
+            fetch('/api/sync/trigger', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                clearInterval(progressInterval);
+                progressBarFill.style.width = '100%';
+                
+                setTimeout(() => {
+                    loadingDiv.style.display = 'none';
+                    progressBar.style.display = 'none';
+                    
+                    if (data.success) {
+                        statusDiv.className = 'status success';
+                        statusDiv.textContent = '✅ 测试成功！\n' + data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                    } else {
+                        statusDiv.className = 'status error';
+                        statusDiv.textContent = '❌ 测试失败！\n' + data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                    }
+                    statusDiv.style.display = 'block';
+                    
+                    // 重新获取统计信息
+                    setTimeout(() => {
+                        getStatistics();
+                    }, 1000);
+                }, 500);
+            })
+            .catch(error => {
+                clearInterval(progressInterval);
+                loadingDiv.style.display = 'none';
+                progressBar.style.display = 'none';
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '❌ 测试失败！请求失败: ' + error.message;
+                statusDiv.style.display = 'block';
+            });
+        }
+
+        // 测试强制重新生成数据
+        function testForceRegenerate() {
+            if (!confirm('⚠️ 测试确认：此操作将删除所有现有数据并重新生成！\n\n确定要继续测试吗？')) {
+                return;
+            }
+            
+            const loadingDiv = document.getElementById('syncLoading');
+            const statusDiv = document.getElementById('syncStatus');
+            const progressBar = document.getElementById('progressBar');
+            const progressBarFill = document.getElementById('progressBarFill');
+            
+            loadingDiv.style.display = 'block';
+            loadingDiv.textContent = '正在重置3000条数据并同步重置考勤记录，请稍候...';
+            statusDiv.style.display = 'none';
+            progressBar.style.display = 'block';
+            progressBarFill.style.width = '0%';
+            
+            // 模拟进度
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 10;
+                if (progress > 90) progress = 90;
+                progressBarFill.style.width = progress + '%';
+            }, 500);
+            
+            fetch('/api/sync/force-regenerate', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                clearInterval(progressInterval);
+                progressBarFill.style.width = '100%';
+                
+                setTimeout(() => {
+                    loadingDiv.style.display = 'none';
+                    progressBar.style.display = 'none';
+                    
+                    if (data.success) {
+                        statusDiv.className = 'status success';
+                        statusDiv.textContent = '✅ 测试成功！\n' + data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                    } else {
+                        statusDiv.className = 'status error';
+                        statusDiv.textContent = '❌ 测试失败！\n' + data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                    }
+                    statusDiv.style.display = 'block';
+                    
+                    // 重新获取统计信息
+                    setTimeout(() => {
+                        getStatistics();
+                    }, 1000);
+                }, 500);
+            })
+            .catch(error => {
+                clearInterval(progressInterval);
+                loadingDiv.style.display = 'none';
+                progressBar.style.display = 'none';
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '❌ 测试失败！请求失败: ' + error.message;
+                statusDiv.style.display = 'block';
+            });
+        }
+
+        // 测试从界面数据同步
+        function testSyncFromInterface() {
+            if (!confirm('⚠️ 测试确认：此操作将清空数据库并导入界面数据！\n\n确定要继续测试吗？')) {
+                return;
+            }
+            
+            const loadingDiv = document.getElementById('syncLoading');
+            const statusDiv = document.getElementById('syncStatus');
+            const progressBar = document.getElementById('progressBar');
+            const progressBarFill = document.getElementById('progressBarFill');
+            
+            loadingDiv.style.display = 'block';
+            loadingDiv.textContent = '正在从界面数据同步到数据库，请稍候...';
+            statusDiv.style.display = 'none';
+            progressBar.style.display = 'block';
+            progressBarFill.style.width = '0%';
+            
+            // 模拟进度
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 10;
+                if (progress > 90) progress = 90;
+                progressBarFill.style.width = progress + '%';
+            }, 500);
+            
+            fetch('/api/sync/sync-from-interface', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                clearInterval(progressInterval);
+                progressBarFill.style.width = '100%';
+                
+                setTimeout(() => {
+                    loadingDiv.style.display = 'none';
+                    progressBar.style.display = 'none';
+                    
+                    if (data.success) {
+                        statusDiv.className = 'status success';
+                        statusDiv.textContent = '✅ 测试成功！\n' + data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                    } else {
+                        statusDiv.className = 'status error';
+                        statusDiv.textContent = '❌ 测试失败！\n' + data.message + '\n时间: ' + new Date(data.timestamp).toLocaleString();
+                    }
+                    statusDiv.style.display = 'block';
+                    
+                    // 重新获取统计信息
+                    setTimeout(() => {
+                        getStatistics();
+                    }, 1000);
+                }, 500);
+            })
+            .catch(error => {
+                clearInterval(progressInterval);
+                loadingDiv.style.display = 'none';
+                progressBar.style.display = 'none';
+                statusDiv.className = 'status error';
+                statusDiv.textContent = '❌ 测试失败！请求失败: ' + error.message;
+                statusDiv.style.display = 'block';
+            });
+        }
+
+        // 页面加载时自动获取统计信息
+        window.onload = function() {
+            getStatistics();
+        };
+    </script>
+</body>
+</html>
+

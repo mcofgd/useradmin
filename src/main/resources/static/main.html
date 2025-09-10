@@ -1,0 +1,2398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>用户管理系统</title>
+  <!-- 引入的外部库 -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts/map/js/china.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Tailwind配置 -->
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: '#165DFF',
+            secondary: '#4080FF',
+            success: '#00B42A',
+            warning: '#FF7D00',
+            danger: '#F53F3F',
+            info: '#86909C',
+            light: '#F2F3F5',
+            dark: '#1D2129',
+          },
+          fontFamily: {
+            inter: ['Inter', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+
+  <style type="text/tailwindcss">
+    @layer utilities {
+      .sidebar-item {
+        @apply flex items-center px-4 py-3 text-gray-600 hover:bg-primary/10 hover:text-primary transition-all duration-200;
+      }
+      .sidebar-item.active {
+        @apply bg-primary/10 text-primary font-semibold border-l-4 border-primary;
+      }
+      .btn {
+        @apply px-4 py-2 rounded-md transition-all duration-200 font-medium disabled:opacity-50 disabled:cursor-not-allowed;
+      }
+      .btn-primary { @apply bg-primary text-white hover:bg-primary/90; }
+      .btn-secondary { @apply bg-gray-200 text-gray-800 hover:bg-gray-300; }
+      .btn-success { @apply bg-success text-white hover:bg-success/90; }
+      .btn-warning { @apply bg-warning text-white hover:bg-warning/90; }
+      .btn-danger { @apply bg-danger text-white hover:bg-danger/90; }
+      .form-input { @apply w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200; }
+      .card { @apply bg-white rounded-lg shadow-sm p-4 mb-4; }
+      .table-hover tr:hover { @apply bg-gray-50; }
+      
+      /* 深色主题样式 */
+      .dark .sidebar-item {
+        @apply text-gray-300 hover:bg-primary/20 hover:text-primary;
+      }
+      .dark .sidebar-item.active {
+        @apply bg-primary/20 text-primary;
+      }
+      .dark .btn-secondary {
+        @apply bg-gray-700 text-gray-200 hover:bg-gray-600;
+      }
+      .dark .form-input {
+        @apply bg-gray-800 border-gray-600 text-gray-200 placeholder-gray-400;
+      }
+      .dark .card {
+        @apply bg-gray-800 text-gray-200;
+      }
+      .dark .table-hover tr:hover {
+        @apply bg-gray-700;
+      }
+      .dark header {
+        @apply bg-gray-800 border-gray-700;
+      }
+      .dark aside {
+        @apply bg-gray-800 border-gray-700;
+      }
+      .dark footer {
+        @apply bg-gray-800 border-gray-700;
+      }
+      .dark .bg-white {
+        @apply bg-gray-800;
+      }
+      .dark .text-gray-800 {
+        @apply text-gray-200;
+      }
+      .dark .text-gray-600 {
+        @apply text-gray-400;
+      }
+      .dark .text-gray-500 {
+        @apply text-gray-400;
+      }
+      .dark .border-gray-200 {
+        @apply border-gray-700;
+      }
+      .dark .border-gray-100 {
+        @apply border-gray-700;
+      }
+      .dark .bg-gray-50 {
+        @apply bg-gray-700;
+      }
+      
+      /* 修复CSS兼容性问题 */
+      .text-size-adjust {
+        -webkit-text-size-adjust: 100%;
+        -moz-text-size-adjust: 100%;
+        -ms-text-size-adjust: 100%;
+        text-size-adjust: 100%;
+      }
+    }
+  </style>
+</head>
+<body class="font-inter bg-gray-50 min-h-screen flex flex-col">
+<!-- 顶部导航栏 -->
+<header class="bg-white shadow-sm sticky top-0 z-50">
+  <div class="container mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center space-x-2">
+      <i class="fa fa-users text-primary text-2xl"></i>
+      <h1 class="text-xl font-semibold text-gray-800">用户管理系统 (模拟数据库版)</h1>
+    </div>
+    <div class="flex items-center space-x-4">
+      <div class="relative">
+        <input type="text" placeholder="全局搜索..." class="pl-10 pr-4 py-2 rounded-full border border-gray-300 focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary">
+        <i class="fa fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+      </div>
+      <button id="theme-toggle" class="btn btn-secondary text-sm">
+        <i class="fa fa-moon-o mr-1"></i>主题
+      </button>
+      <div class="flex items-center space-x-2 cursor-pointer">
+        <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+          <i class="fa fa-user"></i>
+        </div>
+        <span id="username-display" class="text-gray-700">管理员</span>
+      </div>
+      <button id="logout-btn" class="btn btn-secondary text-sm">
+        <i class="fa fa-sign-out mr-1"></i>退出
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- 主内容区 -->
+<main class="flex-1 flex container mx-auto mt-4 px-4">
+  <!-- 左侧菜单 -->
+  <aside class="w-64 bg-white rounded-lg shadow-sm mr-4 flex-shrink-0">
+    <div class="p-4 border-b border-gray-100">
+      <h2 class="font-semibold text-gray-800">菜单导航</h2>
+    </div>
+    <nav class="py-2">
+      <a href="#user-management" class="sidebar-item active" data-target="user-management">
+        <i class="fa fa-user-circle-o fa-fw mr-3"></i>
+        <span>用户管理</span>
+      </a>
+      <a href="#attendance" class="sidebar-item" data-target="attendance">
+        <i class="fa fa-calendar-check-o fa-fw mr-3"></i>
+        <span>考勤管理</span>
+      </a>
+      <a href="#charts" class="sidebar-item" data-target="charts">
+        <i class="fa fa-pie-chart fa-fw mr-3"></i>
+        <span>用户报表</span>
+      </a>
+      <a href="#logs" class="sidebar-item" data-target="logs">
+        <i class="fa fa-file-text-o fa-fw mr-3"></i>
+        <span>操作日志</span>
+      </a>
+      <a href="#settings" class="sidebar-item" data-target="settings">
+        <i class="fa fa-cog fa-fw mr-3"></i>
+        <span>系统设置</span>
+      </a>
+    </nav>
+  </aside>
+
+  <!-- 右侧内容 -->
+  <div class="flex-1">
+    <!-- 用户管理面板 -->
+    <div id="user-management" class="tab-content">
+      <div class="card flex justify-between items-center">
+        <h2 class="text-lg font-semibold text-gray-800">用户列表</h2>
+        <div class="flex space-x-2">
+          <button id="sync-database-btn" class="btn btn-warning">
+            <i class="fa fa-refresh mr-1"></i>同步数据库
+          </button>
+          <button id="export-excel-btn" class="btn btn-success">
+            <i class="fa fa-file-excel-o mr-1"></i>导出Excel
+          </button>
+          <button id="export-csv-btn" class="btn btn-info">
+            <i class="fa fa-file-text-o mr-1"></i>导出CSV
+          </button>
+          <button id="batch-delete-btn" class="btn btn-danger" disabled>
+            <i class="fa fa-trash mr-1"></i>批量删除
+          </button>
+          <button id="generate-data-btn" class="btn btn-warning">
+            <i class="fa fa-cogs mr-1"></i>重置3000条数据
+          </button>
+          <button id="add-user-btn" class="btn btn-primary">
+            <i class="fa fa-plus mr-1"></i>新增用户
+          </button>
+        </div>
+      </div>
+
+      <!-- 搜索和筛选 -->
+      <div class="card">
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4">
+          <input type="text" id="search-employee-id" class="form-input" placeholder="按员工号搜索...">
+          <input type="text" id="search-username" class="form-input" placeholder="按用户名搜索...">
+          <select id="search-department" class="form-input" title="按部门筛选" aria-label="按部门筛选"></select>
+          <select id="search-role" class="form-input" title="按角色筛选" aria-label="按角色筛选"></select>
+          <button id="search-btn" class="btn btn-primary w-full"><i class="fa fa-search mr-1"></i>搜索</button>
+        </div>
+      </div>
+
+      <!-- 用户表格 -->
+      <div class="card overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 table-hover">
+          <thead>
+          <tr>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <label for="select-all" class="sr-only">全选用户</label>
+              <input type="checkbox" id="select-all" class="rounded border-gray-300 text-primary focus:ring-primary" title="全选用户" aria-label="全选用户">
+            </th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">员工号</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">用户名</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">角色</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">部门</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">联系方式</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">籍贯</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">出生日期</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+          </tr>
+          </thead>
+          <tbody id="user-table-body" class="bg-white divide-y divide-gray-200">
+          <!-- 用户数据将通过JS动态加载 -->
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 分页 -->
+      <div class="card flex justify-between items-center">
+        <div class="text-sm text-gray-600">共 <span id="total-users">0</span> 条记录</div>
+        <div class="flex items-center space-x-1">
+          <button class="btn btn-secondary px-3 py-1" id="prev-page">上一页</button>
+          <span class="px-3 py-1 flex items-center" id="page-info">第 1 页 / 共 1 页</span>
+          <button class="btn btn-secondary px-3 py-1" id="next-page">下一页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 考勤管理面板 -->
+    <div id="attendance" class="tab-content hidden">
+      <div class="card flex justify-between items-center">
+        <h2 class="text-lg font-semibold text-gray-800">考勤管理</h2>
+        <div class="flex space-x-2">
+          <button id="att-add-btn" class="btn btn-primary">
+            <i class="fa fa-plus mr-1"></i>新增考勤
+          </button>
+          <button id="att-batch-delete-btn" class="btn btn-danger" disabled>
+            <i class="fa fa-trash mr-1"></i>批量删除
+          </button>
+          <button id="att-generate-btn" class="btn btn-warning">
+            <i class="fa fa-cogs mr-1"></i>生成模拟数据
+          </button>
+          <button id="att-refresh-btn" class="btn btn-secondary">
+            <i class="fa fa-refresh mr-1"></i>刷新
+          </button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="grid grid-cols-1 md:grid-cols-6 gap-4">
+          <input type="text" id="att-search-employee-id" class="form-input" placeholder="按员工号搜索...">
+          <input type="text" id="att-search-username" class="form-input" placeholder="按用户名搜索...">
+          <select id="att-search-status" class="form-input" title="按考勤状态筛选" aria-label="按考勤状态筛选">
+            <option value="">全部状态</option>
+            <option value="正常">正常</option>
+            <option value="迟到">迟到</option>
+            <option value="早退">早退</option>
+            <option value="请假">请假</option>
+            <option value="缺勤">缺勤</option>
+          </select>
+          <input type="date" id="att-start-date" class="form-input" title="开始日期" aria-label="开始日期">
+          <input type="date" id="att-end-date" class="form-input" title="结束日期" aria-label="结束日期">
+          <button id="att-search-btn" class="btn btn-primary w-full"><i class="fa fa-search mr-1"></i>查询</button>
+        </div>
+      </div>
+      <div class="card overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 table-hover">
+          <thead>
+          <tr>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+              <label for="att-select-all" class="sr-only">全选考勤记录</label>
+              <input type="checkbox" id="att-select-all" class="rounded border-gray-300 text-primary focus:ring-primary" title="全选考勤记录" aria-label="全选考勤记录">
+            </th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">日期</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">员工号</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">用户名</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">上班时间</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">下班时间</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">工作时长</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">备注</th>
+            <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作</th>
+          </tr>
+          </thead>
+          <tbody id="att-table-body" class="bg-white divide-y divide-gray-200">
+          </tbody>
+        </table>
+      </div>
+      <div class="card flex justify-between items-center">
+        <div class="text-sm text-gray-600">共 <span id="att-total">0</span> 条记录</div>
+        <div class="flex items-center space-x-1">
+          <button class="btn btn-secondary px-3 py-1" id="att-prev-page">上一页</button>
+          <span class="px-3 py-1 flex items-center" id="att-page-info">第 1 页 / 共 1 页</span>
+          <button class="btn btn-secondary px-3 py-1" id="att-next-page">下一页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 数据报表面板 -->
+    <div id="charts" class="tab-content hidden">
+      <div class="card flex justify-between items-center">
+        <h2 class="text-lg font-semibold text-gray-800">用户数据统计报表</h2>
+        <button id="refresh-charts-btn" class="btn btn-secondary">
+          <i class="fa fa-refresh mr-1"></i>刷新图表
+        </button>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+        <div class="card bg-gradient-to-r from-primary to-secondary text-white"><p class="text-sm opacity-80">总用户数</p><h3 class="text-3xl font-bold mt-1" id="total-user-count">0</h3></div>
+        <div class="card bg-gradient-to-r from-success to-green-400 text-white"><p class="text-sm opacity-80">部门总数</p><h3 class="text-3xl font-bold mt-1" id="department-count">0</h3></div>
+        <div class="card bg-gradient-to-r from-warning to-orange-400 text-white"><p class="text-sm opacity-80">平均年龄</p><h3 class="text-3xl font-bold mt-1" id="average-age">0</h3></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card col-span-1 lg:col-span-2">
+          <h3 class="text-base font-semibold text-gray-800 mb-3">用户籍贯分布 - 中国地图</h3>
+          <div id="china-map-chart" class="h-96 w-full"></div>
+        </div>
+        <div class="card"><h3 class="text-base font-semibold text-gray-800 mb-3">部门人数分布 (柱状图)</h3><div class="h-80"><canvas id="department-chart"></canvas></div></div>
+        <div class="card"><h3 class="text-base font-semibold text-gray-800 mb-3">用户籍贯分布 (饼图)</h3><div class="h-80"><canvas id="address-chart"></canvas></div></div>
+        <div class="card col-span-1 lg:col-span-2"><h3 class="text-base font-semibold text-gray-800 mb-3">年龄层次分布 (柱状图)</h3><div class="h-80"><canvas id="age-chart"></canvas></div></div>
+        <div class="card"><h3 class="text-base font-semibold text-gray-800 mb-3">近30天考勤状态分布 (饼图，模拟)</h3><div class="h-80"><canvas id="attendance-status-chart"></canvas></div></div>
+        <div class="card"><h3 class="text-base font-semibold text-gray-800 mb-3">近30天出勤人数趋势 (折线图，模拟)</h3><div class="h-80"><canvas id="attendance-trend-chart"></canvas></div></div>
+      </div>
+    </div>
+
+    <!-- 操作日志面板 -->
+    <div id="logs" class="tab-content hidden">
+      <div class="card flex justify-between items-center">
+        <h2 class="text-lg font-semibold text-gray-800">操作日志</h2>
+        <div class="flex space-x-2">
+          <button id="clear-logs-btn" class="btn btn-warning">
+            <i class="fa fa-trash mr-1"></i>清空日志
+          </button>
+          <button id="export-logs-btn" class="btn btn-info">
+            <i class="fa fa-download mr-1"></i>导出日志
+          </button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+          <input type="text" id="log-search-user" class="form-input" placeholder="按用户名搜索...">
+          <select id="log-search-action" class="form-input" title="按操作类型筛选" aria-label="按操作类型筛选">
+            <option value="">全部操作</option>
+            <option value="新增">新增用户</option>
+            <option value="编辑">编辑用户</option>
+            <option value="删除">删除用户</option>
+            <option value="登录">用户登录</option>
+            <option value="导出">数据导出</option>
+          </select>
+          <input type="date" id="log-start-date" class="form-input" title="日志开始日期" aria-label="日志开始日期">
+          <button id="log-search-btn" class="btn btn-primary w-full">
+            <i class="fa fa-search mr-1"></i>搜索
+          </button>
+        </div>
+      </div>
+
+      <div class="card overflow-x-auto">
+        <table class="min-w-full divide-y divide-gray-200 table-hover">
+          <thead>
+            <tr>
+              <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">时间</th>
+              <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作用户</th>
+              <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作类型</th>
+              <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作对象</th>
+              <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作详情</th>
+              <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">IP地址</th>
+            </tr>
+          </thead>
+          <tbody id="logs-table-body" class="bg-white divide-y divide-gray-200">
+            <!-- 日志数据将通过JS动态加载 -->
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card flex justify-between items-center">
+        <div class="text-sm text-gray-600">共 <span id="total-logs">0</span> 条记录</div>
+        <div class="flex items-center space-x-1">
+          <button class="btn btn-secondary px-3 py-1" id="logs-prev-page">上一页</button>
+          <span class="px-3 py-1 flex items-center" id="logs-page-info">第 1 页 / 共 1 页</span>
+          <button class="btn btn-secondary px-3 py-1" id="logs-next-page">下一页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 系统设置面板 -->
+    <div id="settings" class="tab-content hidden">
+      <div class="card">
+        <h2 class="text-lg font-semibold text-gray-800 mb-4">系统设置</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="space-y-4">
+            <h3 class="text-md font-medium text-gray-700">界面设置</h3>
+            <div class="flex items-center justify-between">
+              <span class="text-sm text-gray-600">自动刷新数据</span>
+              <label class="relative inline-flex items-center cursor-pointer" for="auto-refresh-toggle">
+                <input type="checkbox" id="auto-refresh-toggle" class="sr-only peer" checked title="自动刷新数据" aria-label="自动刷新数据">
+                <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary/25 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+              </label>
+            </div>
+          </div>
+          <div class="space-y-4">
+            <h3 class="text-md font-medium text-gray-700">数据设置</h3>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">每页显示条数</label>
+              <select id="page-size-select" class="form-input" title="选择每页显示条数" aria-label="选择每页显示条数">
+                <option value="10">10条/页</option>
+                <option value="15" selected>15条/页</option>
+                <option value="20">20条/页</option>
+                <option value="50">50条/页</option>
+                <option value="100">100条/页</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">数据保留天数</label>
+              <select id="data-retention-select" class="form-input" title="选择数据保留天数" aria-label="选择数据保留天数">
+                <option value="30">30天</option>
+                <option value="90" selected>90天</option>
+                <option value="180">180天</option>
+                <option value="365">1年</option>
+                <option value="0">永久保留</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="mt-6 flex justify-end space-x-2">
+          <button id="reset-settings-btn" class="btn btn-secondary">重置设置</button>
+          <button id="save-settings-btn" class="btn btn-primary">保存设置</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- 页脚 -->
+<footer class="bg-white py-4 mt-4 border-t border-gray-200">
+  <div class="container mx-auto px-4 text-center text-gray-500 text-sm"><p>© 2024 用户管理系统实现</p></div>
+</footer>
+
+<!-- 新增/编辑用户模态框 -->
+<div id="user-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div class="p-4 border-b border-gray-200 flex justify-between items-center"><h3 class="text-lg font-semibold text-gray-800" id="modal-title">新增用户</h3><button id="close-modal" class="text-gray-400 hover:text-gray-600" title="关闭对话框" aria-label="关闭对话框"><i class="fa fa-times text-xl"></i></button></div>
+    <div class="p-6">
+      <form id="user-form">
+        <input type="hidden" id="user-id">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">员工号 <span class="text-danger">*</span></label><input type="text" id="modal-employee-id" class="form-input" required placeholder="如：EMP001"></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">用户名 <span class="text-danger">*</span></label><input type="text" id="modal-username" class="form-input" required placeholder="请输入用户名" title="用户名" aria-label="用户名"></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">密码 <span id="password-required" class="text-danger">*</span></label><input type="password" id="modal-pwd" class="form-input" required placeholder="请输入密码" title="密码" aria-label="密码"></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">角色 <span class="text-danger">*</span></label><select id="modal-role" class="form-input" required title="选择用户角色" aria-label="选择用户角色"></select></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">部门 <span class="text-danger">*</span></label><select id="modal-department" class="form-input" required title="选择用户部门" aria-label="选择用户部门"></select></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">联系方式 <span class="text-danger">*</span></label><input type="text" id="modal-link" class="form-input" required placeholder="请输入联系方式" title="联系方式" aria-label="联系方式"></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">籍贯 <span class="text-danger">*</span></label><select id="modal-address" class="form-input" required title="选择用户籍贯" aria-label="选择用户籍贯"></select></div>
+          <div><label class="block text-sm font-medium text-gray-700 mb-1">出生日期 <span class="text-danger">*</span></label><input type="date" id="modal-birthday" class="form-input" required></div>
+        </div>
+        <div class="flex justify-end space-x-2"><button type="button" id="cancel-user" class="btn btn-secondary">取消</button><button type="submit" class="btn btn-primary">保存</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 用户详情模态框 -->
+<div id="user-detail-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+    <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+      <h3 class="text-lg font-semibold text-gray-800">用户详细信息</h3>
+      <button id="close-detail-modal" class="text-gray-400 hover:text-gray-600" title="关闭详情对话框" aria-label="关闭详情对话框">
+        <i class="fa fa-times text-xl"></i>
+      </button>
+    </div>
+    <div class="p-6">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="space-y-4">
+          <div class="flex items-center space-x-4">
+            <div class="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center text-primary text-2xl">
+              <i class="fa fa-user"></i>
+            </div>
+            <div>
+              <h4 class="text-xl font-semibold text-gray-800" id="detail-username">用户名</h4>
+              <p class="text-gray-600" id="detail-employee-id">员工号</p>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <div class="flex justify-between">
+              <span class="text-gray-600">角色：</span>
+              <span class="font-medium" id="detail-role">普通用户</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">部门：</span>
+              <span class="font-medium" id="detail-department">研发部</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">联系方式：</span>
+              <span class="font-medium" id="detail-link">13800138000</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">籍贯：</span>
+              <span class="font-medium" id="detail-address">北京</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">出生日期：</span>
+              <span class="font-medium" id="detail-birthday">1990-01-01</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-gray-600">年龄：</span>
+              <span class="font-medium" id="detail-age">34岁</span>
+            </div>
+          </div>
+        </div>
+        <div class="space-y-4">
+          <h5 class="text-md font-semibold text-gray-800">最近操作记录</h5>
+          <div id="user-recent-logs" class="space-y-2 max-h-60 overflow-y-auto">
+            <!-- 最近操作记录将通过JS动态加载 -->
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 批量操作模态框 -->
+<div id="batch-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-md">
+    <div class="p-4 border-b border-gray-200">
+      <h3 class="text-lg font-semibold text-gray-800">批量操作</h3>
+    </div>
+    <div class="p-6">
+      <p class="text-gray-700 mb-4">已选择 <span id="selected-count">0</span> 个用户</p>
+      <div class="space-y-3">
+        <button id="batch-delete-confirm-btn" class="btn btn-danger w-full">
+          <i class="fa fa-trash mr-2"></i>批量删除
+        </button>
+      </div>
+    </div>
+    <div class="p-4 border-t border-gray-200 flex justify-end space-x-2">
+      <button id="cancel-batch" class="btn btn-secondary">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认删除模态框 -->
+<div id="confirm-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-md"><div class="p-4 border-b border-gray-200"><h3 class="text-lg font-semibold text-gray-800">确认删除</h3></div><div class="p-6"><p class="text-gray-700" id="confirm-message">确定要删除该用户吗？此操作不可撤销。</p></div><div class="p-4 border-t border-gray-200 flex justify-end space-x-2"><button id="cancel-delete" class="btn btn-secondary">取消</button><button id="confirm-delete" class="btn btn-danger">确认删除</button></div></div>
+</div>
+
+<!-- 考勤管理模态框 -->
+<div id="attendance-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+    <div class="p-4 border-b border-gray-200 flex justify-between items-center">
+      <h3 class="text-lg font-semibold text-gray-800" id="att-modal-title">新增考勤记录</h3>
+      <button id="close-att-modal" class="text-gray-400 hover:text-gray-600" title="关闭考勤对话框" aria-label="关闭考勤对话框">
+        <i class="fa fa-times text-xl"></i>
+      </button>
+    </div>
+    <div class="p-6">
+      <form id="attendance-form">
+        <input type="hidden" id="att-id">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">员工号 <span class="text-danger">*</span></label>
+            <input type="text" id="att-employee-id" class="form-input" required placeholder="如：EMP001">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">用户名 <span class="text-danger">*</span></label>
+            <input type="text" id="att-username" class="form-input" required placeholder="请输入用户名" title="用户名" aria-label="用户名">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">考勤日期 <span class="text-danger">*</span></label>
+            <input type="date" id="att-date" class="form-input" required title="考勤日期" aria-label="考勤日期">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">考勤状态 <span class="text-danger">*</span></label>
+            <select id="att-status" class="form-input" required title="选择考勤状态" aria-label="选择考勤状态">
+              <option value="">请选择状态</option>
+              <option value="正常">正常</option>
+              <option value="迟到">迟到</option>
+              <option value="早退">早退</option>
+              <option value="请假">请假</option>
+              <option value="缺勤">缺勤</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">上班时间</label>
+            <input type="time" id="att-checkin" class="form-input" title="上班时间" aria-label="上班时间">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">下班时间</label>
+            <input type="time" id="att-checkout" class="form-input" title="下班时间" aria-label="下班时间">
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">请假类型</label>
+            <select id="att-leave-type" class="form-input" title="选择请假类型" aria-label="选择请假类型">
+              <option value="">请选择请假类型</option>
+              <option value="病假">病假</option>
+              <option value="事假">事假</option>
+              <option value="年假">年假</option>
+              <option value="调休">调休</option>
+              <option value="婚假">婚假</option>
+              <option value="产假">产假</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-gray-700 mb-1">备注</label>
+            <input type="text" id="att-remarks" class="form-input" placeholder="备注信息">
+          </div>
+        </div>
+        <div class="flex justify-end space-x-2">
+          <button type="button" id="cancel-att" class="btn btn-secondary">取消</button>
+          <button type="submit" class="btn btn-primary">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 考勤批量删除确认模态框 -->
+<div id="att-batch-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+  <div class="bg-white rounded-lg shadow-xl w-full max-w-md">
+    <div class="p-4 border-b border-gray-200">
+      <h3 class="text-lg font-semibold text-gray-800">批量删除考勤记录</h3>
+    </div>
+    <div class="p-6">
+      <p class="text-gray-700 mb-4">已选择 <span id="att-selected-count">0</span> 条考勤记录</p>
+      <p class="text-red-600 text-sm mb-4">确定要删除选中的考勤记录吗？此操作不可撤销。</p>
+    </div>
+    <div class="p-4 border-t border-gray-200 flex justify-end space-x-2">
+      <button id="cancel-att-batch" class="btn btn-secondary">取消</button>
+      <button id="confirm-att-batch-delete" class="btn btn-danger">确认删除</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- 通知提示 -->
+<div id="notification" class="fixed top-5 right-5 bg-white rounded-lg shadow-lg p-4 max-w-sm transform transition-all duration-300 translate-x-[150%] z-[100] flex items-center"><div id="notification-icon" class="w-8 h-8 rounded-full flex items-center justify-center mr-3"><i class="fa text-white"></i></div><div><h4 id="notification-title" class="font-medium text-gray-800">成功</h4><p id="notification-message" class="text-sm text-gray-600">操作已完成</p></div></div>
+
+<script>
+  // ===================================================================================
+  // 模拟数据和数据库层
+  // ===================================================================================
+  const DB_KEY = 'user_management_system_users';
+  let allUsers = [];
+
+  // 数据常量
+  const DEPARTMENTS = ["研发部", "市场部", "人事部", "财务部", "运营部", "产品部", "设计部", "客服部"];
+  const ROLES = ["普通用户", "管理员"];
+  const PROVINCES = [
+    '河北', '山西', '辽宁', '吉林', '黑龙江', '江苏', '浙江', '安徽', '福建', '江西', '山东', '河南', '湖北', '湖南', '广东', '海南', '四川', '贵州', '云南', '陕西', '甘肃', '青海', '台湾',
+    '内蒙古', '广西', '西藏', '宁夏', '新疆', '北京', '天津', '上海', '重庆', '香港', '澳门'
+  ];
+
+  // 更真实的姓名数据
+  const COMMON_SURNAMES = [
+    '王', '李', '张', '刘', '陈', '杨', '黄', '赵', '吴', '周', '徐', '孙', '马', '朱', '胡', '郭', '何', '林', '罗', '高',
+    '梁', '谢', '宋', '唐', '许', '韩', '冯', '邓', '曹', '彭', '曾', '萧', '田', '董', '袁', '潘', '于', '蒋', '蔡', '余',
+    '杜', '叶', '程', '魏', '苏', '吕', '丁', '任', '沈', '姚', '卢', '姜', '崔', '钟', '谭', '陆', '汪', '范', '金', '石'
+  ];
+
+  const MALE_NAMES = [
+    '伟', '强', '磊', '军', '勇', '涛', '明', '超', '亮', '华', '建', '文', '杰', '峰', '辉', '成', '康', '星', '光', '天',
+    '志', '清', '飞', '刚', '毅', '诚', '先', '敬', '振', '壮', '会', '思', '群', '豪', '心', '邦', '承', '乐', '绍', '功',
+    '松', '善', '厚', '庆', '磊', '民', '友', '裕', '河', '哲', '江', '超', '浩', '亮', '政', '谦', '亨', '奇', '固', '之'
+  ];
+
+  const FEMALE_NAMES = [
+    '芳', '娜', '敏', '静', '秀', '丽', '美', '洁', '莉', '萍', '燕', '霞', '玲', '红', '艳', '梅', '琳', '素', '云', '莹',
+    '雪', '荣', '爱', '妹', '霞', '香', '月', '莺', '媛', '艳', '瑞', '凡', '佳', '嘉', '琼', '勤', '珍', '贞', '雅', '安',
+    '双', '若', '笑', '宁', '欢', '丹', '蓉', '眉', '君', '琴', '蕊', '薇', '菁', '梦', '岚', '苑', '婕', '馨', '瑗', '琰'
+  ];
+
+  // Box-Muller transform to get a normally distributed random number
+  function randomNormal(mean, stdDev) {
+    let u1 = 0, u2 = 0;
+    while (u1 === 0) u1 = Math.random(); //Converting [0,1) to (0,1)
+    while (u2 === 0) u2 = Math.random();
+    const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+    return z0 * stdDev + mean;
+  }
+
+  // 生成员工号 - 根据部门和入职时间生成
+  function generateEmployeeId(index, department, year) {
+    const departmentCodes = {
+      '研发部': 'RD',
+      '市场部': 'MK', 
+      '人事部': 'HR',
+      '财务部': 'FN',
+      '运营部': 'OP',
+      '产品部': 'PD',
+      '设计部': 'DS',
+      '客服部': 'CS'
+    };
+    
+    const deptCode = departmentCodes[department] || 'EMP';
+    const sequence = String(index).padStart(4, '0');
+    return `${deptCode}${year}${sequence}`;
+  }
+
+  // 生成更真实的姓名
+  function generateRealisticName() {
+    const surname = COMMON_SURNAMES[Math.floor(Math.random() * COMMON_SURNAMES.length)];
+    const isOneCharName = Math.random() < 0.3; // 30%概率单字名
+    const isMale = Math.random() < 0.55; // 55%概率男性（略高于实际比例，符合职场分布）
+
+    let givenName = '';
+    if (isOneCharName) {
+      const namePool = isMale ? MALE_NAMES : FEMALE_NAMES;
+      givenName = namePool[Math.floor(Math.random() * namePool.length)];
+    } else {
+      const namePool = isMale ? MALE_NAMES : FEMALE_NAMES;
+      const firstChar = namePool[Math.floor(Math.random() * namePool.length)];
+      const secondChar = namePool[Math.floor(Math.random() * namePool.length)];
+      givenName = firstChar + secondChar;
+    }
+
+    return surname + givenName;
+  }
+
+  // 生成真实的手机号
+  function generatePhone() {
+    const prefixes = ['130', '131', '132', '133', '134', '135', '136', '137', '138', '139',
+                     '150', '151', '152', '153', '155', '156', '157', '158', '159',
+                     '180', '181', '182', '183', '184', '185', '186', '187', '188', '189'];
+    const prefix = prefixes[Math.floor(Math.random() * prefixes.length)];
+    const suffix = Math.floor(Math.random() * 100000000).toString().padStart(8, '0');
+    return prefix + suffix;
+  }
+
+  // 生成模拟数据
+  function generateMockData(count) {
+    const data = [];
+    const currentYear = new Date().getFullYear();
+    const usedEmployeeIds = new Set(); // 确保员工号唯一
+    const usedNames = new Set(); // 确保姓名尽量不重复
+
+    // 部门权重分配（更符合实际情况）
+    const departmentWeights = {
+      '研发部': 0.28,    // 28% - 技术型公司研发人员较多
+      '市场部': 0.15,    // 15%
+      '人事部': 0.06,    // 6% - 人事部门人员较少
+      '财务部': 0.08,    // 8%
+      '运营部': 0.12,    // 12%
+      '产品部': 0.15,    // 15%
+      '设计部': 0.10,    // 10%
+      '客服部': 0.06     // 6%
+    };
+    
+    // 年龄分布权重（更符合职场实际情况）
+    const ageDistribution = [
+      { min: 22, max: 25, weight: 0.18, desc: '应届毕业生' }, // 18%
+      { min: 26, max: 30, weight: 0.30, desc: '初级员工' },  // 30%
+      { min: 31, max: 35, weight: 0.25, desc: '中级员工' },  // 25%
+      { min: 36, max: 40, weight: 0.15, desc: '高级员工' },  // 15%
+      { min: 41, max: 50, weight: 0.10, desc: '资深员工' },  // 10%
+      { min: 51, max: 60, weight: 0.02, desc: '管理层' }     // 2%
+    ];
+    
+    for (let i = 1; i <= count; i++) {
+      // 根据权重分配年龄
+      let age;
+      const ageRand = Math.random();
+      let cumulativeWeight = 0;
+      for (const ageGroup of ageDistribution) {
+        cumulativeWeight += ageGroup.weight;
+        if (ageRand <= cumulativeWeight) {
+          // 在年龄段内使用正态分布
+          const mean = (ageGroup.min + ageGroup.max) / 2;
+          const stdDev = (ageGroup.max - ageGroup.min) / 4;
+          age = Math.round(randomNormal(mean, stdDev));
+          age = Math.max(ageGroup.min, Math.min(ageGroup.max, age));
+          break;
+        }
+      }
+      
+      // 如果没有分配到年龄，使用默认值
+      if (!age) {
+        age = Math.round(randomNormal(30, 5));
+        age = Math.max(22, Math.min(60, age));
+      }
+
+      // 根据年龄计算入职年份（假设22岁开始工作）
+      const workYears = Math.max(0, age - 22);
+      const joinYear = currentYear - Math.floor(Math.random() * workYears);
+
+      const birthYear = currentYear - age;
+      const birthMonth = Math.floor(Math.random() * 12) + 1;
+      const birthDay = Math.floor(Math.random() * 28) + 1;
+      const birthday = `${birthYear}-${String(birthMonth).padStart(2, '0')}-${String(birthDay).padStart(2, '0')}`;
+
+      // 生成不重复的真实姓名
+      let username;
+      let attempts = 0;
+      do {
+        username = generateRealisticName();
+        attempts++;
+      } while (usedNames.has(username) && attempts < 50);
+      usedNames.add(username);
+
+      // 根据权重分配部门
+      let department;
+      const deptRand = Math.random();
+      let cumulativeDeptWeight = 0;
+      for (const [dept, weight] of Object.entries(departmentWeights)) {
+        cumulativeDeptWeight += weight;
+        if (deptRand <= cumulativeDeptWeight) {
+          department = dept;
+          break;
+        }
+      }
+      
+      // 如果没有分配到部门，随机选择
+      if (!department) {
+        department = DEPARTMENTS[Math.floor(Math.random() * DEPARTMENTS.length)];
+      }
+      
+      // 生成唯一的员工号
+      let employeeId;
+      do {
+        employeeId = generateEmployeeId(i, department, joinYear);
+      } while (usedEmployeeIds.has(employeeId));
+      usedEmployeeIds.add(employeeId);
+
+      // 根据年龄和部门调整角色分配（更现实的管理层分布）
+      let role = '普通用户';
+      if (age >= 45 && Math.random() < 0.4) { // 45岁以上有40%概率是管理员
+        role = '管理员';
+      } else if (age >= 35 && Math.random() < 0.15) { // 35-44岁有15%概率是管理员
+        role = '管理员';
+      } else if (age >= 30 && Math.random() < 0.05) { // 30-34岁有5%概率是管理员
+        role = '管理员';
+      }
+
+      data.push({
+        Id: i,
+        employeeId: employeeId,
+        username: username,
+        Role: role,
+        Department: department,
+        Link: generatePhone(),
+        Address: PROVINCES[Math.floor(Math.random() * PROVINCES.length)],
+        birthday: birthday,
+        pwd: 'password123' // 密码在实际应用中应加密存储
+      });
+    }
+    return data;
+  }
+
+  // 从LocalStorage加载数据
+  function loadDataFromDB() {
+    let data = localStorage.getItem(DB_KEY);
+    if (!data || JSON.parse(data).length === 0) {
+      console.log("No data found in localStorage. Generating 3000 mock records...");
+      data = generateMockData(3000);
+      saveDataToDB(data);
+      showNotification('info', '数据初始化', '已生成3000条模拟数据。');
+      return data;
+    }
+    console.log("Loaded data from localStorage.");
+    return JSON.parse(data);
+  }
+
+  // 保存数据到LocalStorage
+  function saveDataToDB(data) {
+    localStorage.setItem(DB_KEY, JSON.stringify(data));
+    allUsers = data;
+  }
+
+
+  // ===================================================================================
+  // 全局状态和变量
+  // ===================================================================================
+  let currentUserId = null;
+  let currentPage = 1;
+  let PAGE_SIZE = 15;
+  let chartInstances = {}; // 存储图表实例，方便销毁和更新
+  // 考勤全局
+  let ATT_ALL_RECORDS = [];
+  let attCurrentPage = 1;
+  const ATT_PAGE_SIZE = 20;
+  let selectedAttendance = new Set();
+  // 日志全局
+  let LOGS_KEY = 'user_management_system_logs';
+  let allLogs = [];
+  let logsCurrentPage = 1;
+  const LOGS_PAGE_SIZE = 20;
+  // 批量操作
+  let selectedUsers = new Set();
+  // 主题
+  let isDarkTheme = false;
+
+  // ===================================================================================
+  // UI 和事件处理
+  // ===================================================================================
+  document.addEventListener('DOMContentLoaded', function() {
+    // 初始化数据
+    allUsers = loadDataFromDB();
+    allLogs = loadLogsFromDB();
+
+    // 初始化页面
+    setupEventListeners();
+    populateFilterDropdowns();
+    loadUsers();
+    loadSettings();
+    
+    // 尝试从服务器同步数据
+    syncDataOnLoad();
+
+    // 默认激活用户管理
+    document.querySelector('.sidebar-item[data-target="user-management"]').click();
+    
+    // 记录登录日志
+    logUserAction('登录', '系统', '用户登录系统');
+  });
+  
+  // 页面加载时尝试同步数据
+  async function syncDataOnLoad() {
+    try {
+      // 检查本地数据是否为空或过少
+      if (allUsers.length < 100) {
+        console.log('本地数据较少，尝试从服务器同步...');
+        await loadUsersFromServer();
+        showNotification('info', '数据同步', '已从服务器同步最新数据');
+      }
+    } catch (error) {
+      console.log('从服务器同步数据失败，使用本地数据:', error);
+    }
+  }
+
+  function setupEventListeners() {
+    // 菜单切换
+    document.querySelectorAll('.sidebar-item').forEach(item => {
+      item.addEventListener('click', (e) => {
+        e.preventDefault();
+        document.querySelectorAll('.sidebar-item').forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+
+        document.querySelectorAll('.tab-content').forEach(content => content.classList.add('hidden'));
+        const targetId = item.getAttribute('data-target');
+        document.getElementById(targetId).classList.remove('hidden');
+
+        if (targetId === 'charts') {
+          loadAllCharts();
+        } else if (targetId === 'attendance') {
+          loadAttendance();
+        } else if (targetId === 'logs') {
+          loadLogs();
+        }
+      });
+    });
+
+    // CRUD按钮
+    document.getElementById('add-user-btn').addEventListener('click', openUserModalForAdd);
+    document.getElementById('sync-database-btn').addEventListener('click', syncDatabase);
+    document.getElementById('generate-data-btn').addEventListener('click', async () => {
+      if (!confirm('⚠️ 警告：此操作将清空数据库并重新导入（含考勤）！\n\n确定要继续吗？')) {
+        return;
+      }
+      // 复用后端同步逻辑，保证用户与考勤一并重置
+      await syncDatabase();
+      // 同步后刷新考勤数据
+      if (typeof loadAttendance === 'function') {
+        attCurrentPage = 1;
+        loadAttendance();
+      }
+    });
+
+    // 导出功能
+    document.getElementById('export-excel-btn').addEventListener('click', exportToExcel);
+    document.getElementById('export-csv-btn').addEventListener('click', exportToCSV);
+    
+    // 批量操作
+    document.getElementById('batch-delete-btn').addEventListener('click', openBatchModal);
+    document.getElementById('select-all').addEventListener('change', toggleSelectAll);
+    
+    // 主题切换
+    document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
+    
+    // 日志相关
+    document.getElementById('log-search-btn').addEventListener('click', () => { logsCurrentPage = 1; loadLogs(); });
+    document.getElementById('clear-logs-btn').addEventListener('click', clearLogs);
+    document.getElementById('export-logs-btn').addEventListener('click', exportLogs);
+    document.getElementById('logs-prev-page').addEventListener('click', () => { if(logsCurrentPage > 1) { logsCurrentPage--; loadLogs(); } });
+    document.getElementById('logs-next-page').addEventListener('click', () => { const totalPages = Math.ceil(filterLogs().length / LOGS_PAGE_SIZE) || 1; if(logsCurrentPage < totalPages) { logsCurrentPage++; loadLogs(); } });
+    
+    // 设置相关
+    document.getElementById('save-settings-btn').addEventListener('click', saveSettings);
+    document.getElementById('reset-settings-btn').addEventListener('click', resetSettings);
+
+    // 搜索和刷新
+    document.getElementById('search-btn').addEventListener('click', () => loadUsers(1));
+    document.getElementById('refresh-charts-btn').addEventListener('click', loadAllCharts);
+    // 考勤面板事件
+    const attSearchBtn = document.getElementById('att-search-btn');
+    const attRefreshBtn = document.getElementById('att-refresh-btn');
+    const attPrevBtn = document.getElementById('att-prev-page');
+    const attNextBtn = document.getElementById('att-next-page');
+    const attAddBtn = document.getElementById('att-add-btn');
+    const attGenerateBtn = document.getElementById('att-generate-btn');
+    const attBatchDeleteBtn = document.getElementById('att-batch-delete-btn');
+    
+    if (attSearchBtn) attSearchBtn.addEventListener('click', () => { attCurrentPage = 1; loadAttendance(); });
+    if (attRefreshBtn) attRefreshBtn.addEventListener('click', () => { attCurrentPage = 1; loadAttendance(); showNotification('success', '已刷新', '考勤数据已刷新'); });
+    if (attPrevBtn) attPrevBtn.addEventListener('click', () => { if(attCurrentPage > 1) { attCurrentPage--; loadAttendance(); } });
+    if (attNextBtn) attNextBtn.addEventListener('click', () => { const totalPages = Math.ceil(ATT_ALL_RECORDS.length / ATT_PAGE_SIZE) || 1; if(attCurrentPage < totalPages) { attCurrentPage++; loadAttendance(); } });
+    if (attAddBtn) attAddBtn.addEventListener('click', openAttendanceModalForAdd);
+    if (attGenerateBtn) attGenerateBtn.addEventListener('click', generateMockAttendanceData);
+    if (attBatchDeleteBtn) attBatchDeleteBtn.addEventListener('click', openAttendanceBatchModal);
+
+    // 模态框控制
+    document.getElementById('close-modal').addEventListener('click', closeUserModal);
+    document.getElementById('cancel-user').addEventListener('click', closeUserModal);
+    document.getElementById('user-form').addEventListener('submit', handleUserFormSubmit);
+    document.getElementById('cancel-delete').addEventListener('click', () => document.getElementById('confirm-modal').classList.add('hidden'));
+    document.getElementById('confirm-delete').addEventListener('click', () => {
+      if (currentUserId) {
+        deleteUser(currentUserId);
+      } else if (currentAttendanceId) {
+        deleteAttendance(currentAttendanceId);
+        document.getElementById('confirm-modal').classList.add('hidden');
+      }
+    });
+    
+    // 考勤模态框控制
+    document.getElementById('close-att-modal').addEventListener('click', closeAttendanceModal);
+    document.getElementById('cancel-att').addEventListener('click', closeAttendanceModal);
+    document.getElementById('attendance-form').addEventListener('submit', handleAttendanceFormSubmit);
+    document.getElementById('att-select-all').addEventListener('change', toggleAttendanceSelectAll);
+    document.getElementById('cancel-att-batch').addEventListener('click', () => document.getElementById('att-batch-modal').classList.add('hidden'));
+    document.getElementById('confirm-att-batch-delete').addEventListener('click', batchDeleteAttendance);
+    
+    // 用户详情模态框
+    document.getElementById('close-detail-modal').addEventListener('click', () => document.getElementById('user-detail-modal').classList.add('hidden'));
+    
+    
+    // 批量操作模态框
+    document.getElementById('cancel-batch').addEventListener('click', () => document.getElementById('batch-modal').classList.add('hidden'));
+    document.getElementById('batch-delete-confirm-btn').addEventListener('click', batchDeleteUsers);
+
+    // 分页
+    document.getElementById('prev-page').addEventListener('click', () => { if(currentPage > 1) loadUsers(currentPage - 1); });
+    document.getElementById('next-page').addEventListener('click', () => {
+      const totalPages = Math.ceil(document.getElementById('total-users').textContent / PAGE_SIZE);
+      if (currentPage < totalPages) loadUsers(currentPage + 1);
+    });
+
+    // 登出
+    document.getElementById('logout-btn').addEventListener('click', () => {
+      showNotification('info', '再见', '您已成功退出系统。');
+      setTimeout(() => window.location.href = 'login.html', 3000);
+    });
+  }
+
+  function populateFilterDropdowns() {
+    const fields = {
+      'search-department': DEPARTMENTS,
+      'search-role': ROLES,
+      'modal-department': DEPARTMENTS,
+      'modal-role': ROLES,
+      'modal-address': PROVINCES
+    };
+
+    for (const id in fields) {
+      const select = document.getElementById(id);
+      const options = fields[id];
+      // For search filters, add an "all" option
+      if (id.startsWith('search')) {
+        select.innerHTML = '<option value="">全部</option>';
+      } else {
+        select.innerHTML = '<option value="">请选择</option>';
+      }
+      options.forEach(option => {
+        select.innerHTML += `<option value="${option}">${option}</option>`;
+      });
+    }
+  }
+
+  // 兼容旧调用：从服务端加载后更新部门/角色下拉
+  function updateDepartmentOptions() {
+    populateFilterDropdowns();
+  }
+
+  function updateRoleOptions() {
+    populateFilterDropdowns();
+  }
+
+  // ===================================================================================
+  // 用户管理 (CRUD) 逻辑
+  // ===================================================================================
+  
+  // 同步数据库功能
+  async function syncDatabase() {
+    if (!confirm('⚠️ 警告：此操作将清空数据库并重新导入数据！\n\n确定要继续吗？')) {
+      return;
+    }
+    
+    const syncBtn = document.getElementById('sync-database-btn');
+    const originalText = syncBtn.innerHTML;
+    
+    try {
+      // 显示加载状态
+      syncBtn.disabled = true;
+      syncBtn.innerHTML = '<i class="fa fa-spinner fa-spin mr-1"></i>同步中...';
+      
+      showNotification('info', '开始同步', '正在清空数据库并重新导入数据，请稍候...');
+      
+      // 调用后端API强制重新生成数据 - 改为后端提供的可用接口
+      const response = await fetch('/api/sync/force-regenerate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      // 检查响应状态
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`HTTP ${response.status}: ${errorText}`);
+      }
+      
+      // 检查响应内容类型
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        const responseText = await response.text();
+        throw new Error(`期望JSON响应，但收到: ${responseText.substring(0, 200)}...`);
+      }
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        // 同步成功，重新加载用户数据
+        await loadUsersFromServer();
+        showNotification('success', '同步成功', '数据库已清空并重新导入数据！');
+        logUserAction('同步', '系统', '数据库同步完成，重新导入所有数据');
+      } else {
+        throw new Error(result.message || '同步失败');
+      }
+      
+    } catch (error) {
+      console.error('同步数据库失败:', error);
+      showNotification('error', '同步失败', '同步过程中发生错误: ' + error.message);
+    } finally {
+      // 恢复按钮状态
+      syncBtn.disabled = false;
+      syncBtn.innerHTML = originalText;
+    }
+  }
+  
+  // 从服务器加载用户数据
+  async function loadUsersFromServer() {
+    try {
+      const response = await fetch('/api/users');
+      
+      // 检查响应状态
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`HTTP ${response.status}: ${errorText}`);
+      }
+      
+      // 检查响应内容类型
+      const contentType = response.headers.get('content-type');
+      if (!contentType || !contentType.includes('application/json')) {
+        const responseText = await response.text();
+        throw new Error(`期望JSON响应，但收到: ${responseText.substring(0, 200)}...`);
+      }
+      
+      const users = await response.json();
+      
+      // 将后端用户数据格式转换为前端需要的格式
+      const formattedUsers = users.map(user => ({
+        Id: user.id,
+        employeeId: user.employeeId,
+        username: user.username,
+        Role: user.role,
+        Department: user.department,
+        Link: user.link,
+        Address: user.address,
+        birthday: user.birthday,
+        age: user.age,
+        email: user.email
+      }));
+      
+      allUsers = formattedUsers;
+      // 移除已不存在的选中项，避免批量删除按钮计数异常
+      reconcileSelectedUsers();
+      saveDataToDB(formattedUsers);
+      loadUsers(1); // 重新加载第一页
+      updateDepartmentOptions(); // 更新部门选项
+      updateRoleOptions(); // 更新角色选项
+      updateBatchDeleteButton();
+      
+    } catch (error) {
+      console.error('从服务器加载用户数据失败:', error);
+      showNotification('error', '加载失败', '无法从服务器获取用户数据: ' + error.message);
+    }
+  }
+  
+  function loadUsers(page = 1) {
+    currentPage = page;
+    const employeeIdFilter = document.getElementById('search-employee-id').value.trim().toLowerCase();
+    const usernameFilter = document.getElementById('search-username').value.trim().toLowerCase();
+    const departmentFilter = document.getElementById('search-department').value;
+    const roleFilter = document.getElementById('search-role').value;
+
+    let filteredUsers = allUsers.filter(user => {
+      const matchEmployeeId = !employeeIdFilter || (user.employeeId && user.employeeId.toLowerCase().includes(employeeIdFilter));
+      const matchUsername = !usernameFilter || user.username.toLowerCase().includes(usernameFilter);
+      const matchDepartment = !departmentFilter || user.Department === departmentFilter;
+      const matchRole = !roleFilter || user.Role === roleFilter;
+      return matchEmployeeId && matchUsername && matchDepartment && matchRole;
+    });
+
+    // 渲染前同步已选择集合，避免包含已删除用户
+    reconcileSelectedUsers();
+    const totalUsers = filteredUsers.length;
+    const totalPages = Math.ceil(totalUsers / PAGE_SIZE);
+    const startIndex = (page - 1) * PAGE_SIZE;
+    const paginatedUsers = filteredUsers.slice(startIndex, startIndex + PAGE_SIZE);
+
+    renderUserTable(paginatedUsers);
+    renderPagination(totalUsers, totalPages);
+    updateBatchDeleteButton();
+  }
+
+  function renderUserTable(users) {
+    const tableBody = document.getElementById('user-table-body');
+    tableBody.innerHTML = '';
+    if (users.length === 0) {
+      tableBody.innerHTML = `<tr><td colspan="9" class="text-center py-10 text-gray-500">未找到匹配的用户记录</td></tr>`;
+      return;
+    }
+
+    // 始终显示编辑/删除（如需权限控制可改回基于currentUser判断）
+    const isAdmin = true;
+
+    users.forEach(user => {
+      const row = document.createElement('tr');
+      const isSelected = selectedUsers.has(user.Id);
+      row.innerHTML = `
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+              <input type="checkbox" class="user-checkbox rounded border-gray-300 text-primary focus:ring-primary" 
+                     data-user-id="${user.Id}" ${isSelected ? 'checked' : ''}>
+            </td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.Id}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-primary">${user.employeeId || 'N/A'}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 cursor-pointer hover:text-primary" 
+                onclick="showUserDetail(${user.Id})" title="点击查看详情">${user.username}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.Role}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.Department}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.Link}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.Address}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${user.birthday}</td>
+            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                ${isAdmin ? `<button class="text-primary hover:text-primary/80 mr-3" onclick="openUserModalForEdit(${user.Id})"><i class="fa fa-pencil"></i> 编辑</button>
+                <button class="text-danger hover:text-danger/80" onclick="confirmDeleteUser(${user.Id})"><i class="fa fa-trash"></i> 删除</button>` : '<span class="text-gray-400">无权限</span>'}
+            </td>
+        `;
+      tableBody.appendChild(row);
+    });
+    
+    // 添加复选框事件监听器
+    document.querySelectorAll('.user-checkbox').forEach(checkbox => {
+      checkbox.addEventListener('change', function() {
+        const userId = parseInt(this.dataset.userId);
+        if (this.checked) {
+          selectedUsers.add(userId);
+        } else {
+          selectedUsers.delete(userId);
+        }
+        updateBatchDeleteButton();
+      });
+    });
+  }
+
+  function renderPagination(totalUsers, totalPages) {
+    document.getElementById('total-users').textContent = totalUsers;
+    document.getElementById('page-info').textContent = `第 ${currentPage} 页 / 共 ${totalPages > 0 ? totalPages : 1} 页`;
+    document.getElementById('prev-page').disabled = currentPage === 1;
+    document.getElementById('next-page').disabled = currentPage === totalPages || totalPages === 0;
+  }
+
+  function openUserModalForAdd() {
+    currentUserId = null;
+    document.getElementById('user-form').reset();
+    document.getElementById('modal-title').textContent = '新增用户';
+    document.getElementById('password-required').textContent = '*';
+    document.getElementById('modal-pwd').required = true;
+    document.getElementById('user-modal').classList.remove('hidden');
+  }
+
+  function openUserModalForEdit(userId) {
+    const user = allUsers.find(u => u.Id === userId);
+    if (!user) return;
+
+    currentUserId = userId;
+    document.getElementById('modal-title').textContent = '编辑用户';
+    document.getElementById('user-id').value = user.Id;
+    document.getElementById('modal-employee-id').value = user.employeeId || '';
+    document.getElementById('modal-username').value = user.username;
+    document.getElementById('modal-role').value = user.Role;
+    document.getElementById('modal-department').value = user.Department;
+    document.getElementById('modal-link').value = user.Link;
+    document.getElementById('modal-address').value = user.Address;
+    document.getElementById('modal-birthday').value = user.birthday;
+    document.getElementById('modal-pwd').value = '';
+    document.getElementById('modal-pwd').required = false;
+    document.getElementById('password-required').textContent = '(选填)';
+    document.getElementById('user-modal').classList.remove('hidden');
+  }
+
+  function closeUserModal() {
+    document.getElementById('user-modal').classList.add('hidden');
+  }
+
+  async function handleUserFormSubmit(e) {
+    e.preventDefault();
+    const formData = {
+      employeeId: document.getElementById('modal-employee-id').value,
+      username: document.getElementById('modal-username').value,
+      password: document.getElementById('modal-pwd').value,
+      role: document.getElementById('modal-role').value,
+      department: document.getElementById('modal-department').value,
+      link: document.getElementById('modal-link').value,
+      address: document.getElementById('modal-address').value,
+      birthday: document.getElementById('modal-birthday').value
+    };
+
+    if (currentUserId) { // 更新（调用后端）
+      try {
+        const payload = {
+          id: currentUserId,
+          employeeId: formData.employeeId,
+          username: formData.username,
+          password: formData.password || undefined,
+          role: formData.role,
+          department: formData.department,
+          link: formData.link,
+          address: formData.address,
+          birthday: formData.birthday
+        };
+        const resp = await fetch('/api/users', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const txt = await resp.text();
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}: ${txt}`);
+        }
+        logUserAction('编辑', formData.username, `编辑用户信息：${formData.username}`);
+        showNotification('success', '更新成功', `用户 ${formData.username} 的信息已更新。`);
+        closeUserModal();
+        await loadUsersFromServer();
+      } catch (error) {
+        console.error('更新用户失败:', error);
+        showNotification('error', '更新失败', '更新用户时出错：' + error.message);
+      }
+      return;
+    }
+
+    // 新增 - 调用后端API
+    try {
+      const payload = {
+        employeeId: formData.employeeId,
+        username: formData.username,
+        password: formData.password,
+        role: formData.role,
+        department: formData.department,
+        link: formData.link,
+        address: formData.address,
+        birthday: formData.birthday
+      };
+      const resp = await fetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const respText = await resp.text();
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}: ${respText}`);
+      }
+      // 尝试解析返回
+      try {
+        const data = JSON.parse(respText);
+        if (data && data.msg) {
+          showNotification('success', '新增成功', data.msg);
+        } else {
+          showNotification('success', '新增成功', '用户已创建。');
+        }
+      } catch (_) {
+        showNotification('success', '新增成功', '用户已创建。');
+      }
+      logUserAction('新增', formData.username, `新增用户：${formData.username}`);
+      closeUserModal();
+      await loadUsersFromServer();
+    } catch (error) {
+      console.error('新增用户失败:', error);
+      showNotification('error', '新增失败', '创建用户时出错：' + error.message);
+    }
+  }
+
+  function confirmDeleteUser(userId) {
+    currentUserId = userId;
+    const user = allUsers.find(u => u.Id === userId);
+    if(user) {
+      document.getElementById('confirm-message').textContent = `确定要删除用户 "${user.username}" 吗？此操作不可撤销。`;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+  }
+
+  async function deleteUser(userId) {
+    const user = allUsers.find(u => u.Id === userId);
+    try {
+      const resp = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
+      if (!resp.ok) {
+        const txt = await resp.text();
+        throw new Error(`HTTP ${resp.status}: ${txt}`);
+      }
+      document.getElementById('confirm-modal').classList.add('hidden');
+      if (user) {
+        logUserAction('删除', user.username, `删除用户：${user.username}`);
+      }
+      // 从选中集合中移除并更新按钮计数
+      selectedUsers.delete(userId);
+      updateBatchDeleteButton();
+      showNotification('success', '删除成功', '用户已从系统中移除。');
+      await loadUsersFromServer();
+    } catch (error) {
+      console.error('删除用户失败:', error);
+      showNotification('error', '删除失败', '删除用户时出错：' + error.message);
+    }
+  }
+
+  // 选中集合与当前数据对齐，移除不存在的ID
+  function reconcileSelectedUsers() {
+    if (!Array.isArray(allUsers)) return;
+    const existingIds = new Set(allUsers.map(u => u.Id));
+    Array.from(selectedUsers).forEach(id => {
+      if (!existingIds.has(id)) selectedUsers.delete(id);
+    });
+  }
+
+  // ===================================================================================
+  // 数据报表逻辑
+  // ===================================================================================
+  function loadAllCharts() {
+    // 销毁旧图表实例
+    Object.values(chartInstances).forEach(chart => {
+      if (chart && typeof chart.dispose === 'function') { // For ECharts
+        chart.dispose();
+      } else if (chart && typeof chart.destroy === 'function') { // For Chart.js
+        chart.destroy();
+      }
+    });
+    chartInstances = {};
+
+    // 统计数据
+    const departmentData = {};
+    const addressData = {};
+    const ageData = { '18-25': 0, '26-35': 0, '36-45': 0, '46-55': 0, '56+': 0 };
+    let totalAge = 0;
+    const currentYear = new Date().getFullYear();
+
+    allUsers.forEach(user => {
+      // Department
+      departmentData[user.Department] = (departmentData[user.Department] || 0) + 1;
+      // Address
+      addressData[user.Address] = (addressData[user.Address] || 0) + 1;
+      // Age
+      const birthYear = new Date(user.birthday).getFullYear();
+      const age = currentYear - birthYear;
+      totalAge += age;
+      if (age <= 25) ageData['18-25']++;
+      else if (age <= 35) ageData['26-35']++;
+      else if (age <= 45) ageData['36-45']++;
+      else if (age <= 55) ageData['46-55']++;
+      else ageData['56+']++;
+    });
+
+    // 更新统计卡片
+    document.getElementById('total-user-count').textContent = allUsers.length;
+    document.getElementById('department-count').textContent = Object.keys(departmentData).length;
+    document.getElementById('average-age').textContent = (totalAge / allUsers.length).toFixed(1);
+
+    // 渲染图表
+    renderBarChart('department-chart', '部门人数', Object.keys(departmentData), Object.values(departmentData));
+    renderPieChart('address-chart', Object.keys(addressData), Object.values(addressData));
+    renderBarChart('age-chart', '年龄分段人数', Object.keys(ageData), Object.values(ageData));
+    renderChinaMapChart('china-map-chart', addressData);
+
+    // ===== 加载真实考勤数据并渲染图表 =====
+    loadAttendanceForCharts();
+
+    showNotification('info', '图表已更新', '所有报表均已根据最新数据生成。');
+  }
+
+  function renderBarChart(canvasId, label, labels, data) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    chartInstances[canvasId] = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: label,
+          data: data,
+          backgroundColor: 'rgba(22, 93, 255, 0.7)',
+          borderColor: 'rgba(22, 93, 255, 1)',
+          borderWidth: 1
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+    });
+  }
+
+  function renderPieChart(canvasId, labels, data) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    chartInstances[canvasId] = new Chart(ctx, {
+      type: 'pie',
+      data: {
+        labels: labels,
+        datasets: [{
+          data: data,
+          backgroundColor: [
+            '#165DFF', '#00B42A', '#FF7D00', '#F53F3F', '#86909C', '#722ED1', '#FADC19', '#14C9C9'
+          ].slice(0, labels.length)
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+
+  // ================= 考勤管理功能 =================
+  let currentAttendanceId = null;
+
+  // 加载考勤数据
+  async function loadAttendance() {
+    try {
+      const employeeId = document.getElementById('att-search-employee-id').value.trim();
+      const username = document.getElementById('att-search-username').value.trim();
+      const status = document.getElementById('att-search-status').value;
+      const startDate = document.getElementById('att-start-date').value;
+      const endDate = document.getElementById('att-end-date').value;
+
+      let url;
+      const params = new URLSearchParams();
+      if (employeeId) params.append('employeeId', employeeId);
+      if (username) params.append('username', username);
+      if (status) params.append('status', status);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+      
+      // 如果有搜索条件，使用搜索接口；否则使用获取所有考勤记录的接口
+      if (employeeId || username || status || startDate || endDate) {
+        url = '/api/attendance/search?' + params.toString();
+      } else {
+        url = '/api/attendance';
+      }
+
+      console.log('Loading attendance data from:', url); // 添加调试日志
+
+      const response = await fetch(url);
+      console.log('Response status:', response.status); // 添加调试日志
+      
+      if (response.ok) {
+        ATT_ALL_RECORDS = await response.json();
+        console.log('Loaded attendance records:', ATT_ALL_RECORDS.length); // 添加调试日志
+        renderAttendanceTable();
+      } else {
+        const errorText = await response.text();
+        console.error('API Error:', response.status, errorText); // 添加调试日志
+        showNotification('error', '加载失败', `无法加载考勤数据: ${response.status}`);
+      }
+    } catch (error) {
+      console.error('加载考勤数据失败:', error);
+      showNotification('error', '加载失败', '网络错误，无法加载考勤数据');
+    }
+  }
+
+  // 渲染考勤表格
+  function renderAttendanceTable() {
+    const tbody = document.getElementById('att-table-body');
+    if (!tbody) return;
+    
+    const total = ATT_ALL_RECORDS.length;
+    const totalPages = Math.ceil(total / ATT_PAGE_SIZE) || 1;
+    if (attCurrentPage > totalPages) attCurrentPage = totalPages;
+    const startIdx = (attCurrentPage - 1) * ATT_PAGE_SIZE;
+    const pageItems = ATT_ALL_RECORDS.slice(startIdx, startIdx + ATT_PAGE_SIZE);
+
+    tbody.innerHTML = '';
+    if (pageItems.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-gray-500">暂无数据</td></tr>`;
+    } else {
+      pageItems.forEach(attendance => {
+        const tr = document.createElement('tr');
+        const isSelected = selectedAttendance.has(attendance.id);
+        tr.innerHTML = `
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+            <input type="checkbox" class="att-checkbox rounded border-gray-300 text-primary focus:ring-primary" 
+                   data-att-id="${attendance.id}" ${isSelected ? 'checked' : ''}>
+          </td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${attendance.attendanceDate || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-primary">${attendance.employeeId || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">${attendance.username}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${attendance.checkInTime || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${attendance.checkOutTime || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${attendance.workHours || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm ${statusColorClass(attendance.status)}">${attendance.status}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${attendance.remarks || 'N/A'}</td>
+          <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+            <button class="text-primary hover:text-primary/80 mr-3" onclick="openAttendanceModalForEdit(${attendance.id})">
+              <i class="fa fa-pencil"></i> 编辑
+            </button>
+            <button class="text-danger hover:text-danger/80" onclick="confirmDeleteAttendance(${attendance.id})">
+              <i class="fa fa-trash"></i> 删除
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+    
+    // 更新分页信息
+    const totalEl = document.getElementById('att-total');
+    const pageInfoEl = document.getElementById('att-page-info');
+    const prevBtn = document.getElementById('att-prev-page');
+    const nextBtn = document.getElementById('att-next-page');
+    if (totalEl) totalEl.textContent = total;
+    if (pageInfoEl) pageInfoEl.textContent = `第 ${attCurrentPage} 页 / 共 ${totalPages} 页`;
+    if (prevBtn) prevBtn.disabled = attCurrentPage === 1;
+    if (nextBtn) nextBtn.disabled = attCurrentPage === totalPages || totalPages === 0;
+
+    // 添加复选框事件监听器
+    document.querySelectorAll('.att-checkbox').forEach(checkbox => {
+      checkbox.addEventListener('change', function() {
+        const attId = parseInt(this.dataset.attId);
+        if (this.checked) {
+          selectedAttendance.add(attId);
+        } else {
+          selectedAttendance.delete(attId);
+        }
+        updateAttendanceBatchDeleteButton();
+      });
+    });
+  }
+
+  function statusColorClass(status) {
+    switch (status) {
+      case '正常': return 'text-green-600';
+      case '迟到': return 'text-orange-600';
+      case '早退': return 'text-yellow-600';
+      case '请假': return 'text-blue-600';
+      case '缺勤': return 'text-red-600';
+      default: return 'text-gray-600';
+    }
+  }
+
+  // 打开新增考勤模态框
+  function openAttendanceModalForAdd() {
+    currentAttendanceId = null;
+    document.getElementById('attendance-form').reset();
+    document.getElementById('att-modal-title').textContent = '新增考勤记录';
+    document.getElementById('attendance-modal').classList.remove('hidden');
+  }
+
+  // 打开编辑考勤模态框
+  function openAttendanceModalForEdit(attendanceId) {
+    const attendance = ATT_ALL_RECORDS.find(a => a.id === attendanceId);
+    if (!attendance) return;
+
+    currentAttendanceId = attendanceId;
+    document.getElementById('att-modal-title').textContent = '编辑考勤记录';
+    document.getElementById('att-id').value = attendance.id;
+    document.getElementById('att-employee-id').value = attendance.employeeId || '';
+    document.getElementById('att-username').value = attendance.username || '';
+    document.getElementById('att-date').value = attendance.attendanceDate || '';
+    document.getElementById('att-status').value = attendance.status || '';
+    document.getElementById('att-checkin').value = attendance.checkInTime || '';
+    document.getElementById('att-checkout').value = attendance.checkOutTime || '';
+    document.getElementById('att-leave-type').value = attendance.leaveType || '';
+    document.getElementById('att-remarks').value = attendance.remarks || '';
+    document.getElementById('attendance-modal').classList.remove('hidden');
+  }
+
+  // 关闭考勤模态框
+  function closeAttendanceModal() {
+    document.getElementById('attendance-modal').classList.add('hidden');
+  }
+
+  // 处理考勤表单提交
+  async function handleAttendanceFormSubmit(e) {
+    e.preventDefault();
+    
+    const formData = {
+      employeeId: document.getElementById('att-employee-id').value,
+      username: document.getElementById('att-username').value,
+      attendanceDate: document.getElementById('att-date').value,
+      status: document.getElementById('att-status').value,
+      checkInTime: document.getElementById('att-checkin').value || null,
+      checkOutTime: document.getElementById('att-checkout').value || null,
+      leaveType: document.getElementById('att-leave-type').value || null,
+      remarks: document.getElementById('att-remarks').value || null
+    };
+
+    try {
+      let url = '/api/attendance';
+      let method = 'POST';
+      
+      if (currentAttendanceId) {
+        url += '/' + currentAttendanceId;
+        method = 'PUT';
+        formData.id = currentAttendanceId;
+      }
+
+      const response = await fetch(url, {
+        method: method,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData)
+      });
+
+      const result = await response.json();
+      
+      if (response.ok) {
+        showNotification('success', '操作成功', result.message);
+        closeAttendanceModal();
+        loadAttendance();
+      } else {
+        showNotification('error', '操作失败', result.message);
+      }
+    } catch (error) {
+      console.error('提交考勤数据失败:', error);
+      showNotification('error', '操作失败', '网络错误，请稍后重试');
+    }
+  }
+
+  // 确认删除考勤记录
+  function confirmDeleteAttendance(attendanceId) {
+    currentAttendanceId = attendanceId;
+    const attendance = ATT_ALL_RECORDS.find(a => a.id === attendanceId);
+    if (attendance) {
+      document.getElementById('confirm-message').textContent = `确定要删除员工 "${attendance.username}" 在 ${attendance.attendanceDate} 的考勤记录吗？此操作不可撤销。`;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+  }
+
+  // 删除考勤记录
+  async function deleteAttendance(attendanceId) {
+    try {
+      const response = await fetch(`/api/attendance/${attendanceId}`, {
+        method: 'DELETE'
+      });
+
+      const result = await response.json();
+      
+      if (response.ok) {
+        showNotification('success', '删除成功', result.message);
+        loadAttendance();
+      } else {
+        showNotification('error', '删除失败', result.message);
+      }
+    } catch (error) {
+      console.error('删除考勤记录失败:', error);
+      showNotification('error', '删除失败', '网络错误，请稍后重试');
+    }
+  }
+
+  // 生成模拟考勤数据
+  async function generateMockAttendanceData() {
+    if (confirm('确定要生成模拟考勤数据吗？这将为所有用户生成近30天的考勤记录。')) {
+      try {
+        const response = await fetch('/api/attendance/generate-mock-data', {
+          method: 'POST'
+        });
+
+        const result = await response.json();
+        
+        if (response.ok) {
+          showNotification('success', '生成成功', result.message);
+          loadAttendance();
+        } else {
+          showNotification('error', '生成失败', result.message);
+        }
+      } catch (error) {
+        console.error('生成模拟数据失败:', error);
+        showNotification('error', '生成失败', '网络错误，请稍后重试');
+      }
+    }
+  }
+
+  // 考勤批量选择
+  function toggleAttendanceSelectAll() {
+    const selectAll = document.getElementById('att-select-all');
+    const checkboxes = document.querySelectorAll('.att-checkbox');
+    
+    checkboxes.forEach(checkbox => {
+      checkbox.checked = selectAll.checked;
+      const attId = parseInt(checkbox.dataset.attId);
+      if (selectAll.checked) {
+        selectedAttendance.add(attId);
+      } else {
+        selectedAttendance.delete(attId);
+      }
+    });
+    
+    updateAttendanceBatchDeleteButton();
+  }
+
+  function updateAttendanceBatchDeleteButton() {
+    const batchBtn = document.getElementById('att-batch-delete-btn');
+    batchBtn.disabled = selectedAttendance.size === 0;
+    batchBtn.textContent = selectedAttendance.size > 0 ? `批量删除 (${selectedAttendance.size})` : '批量删除';
+  }
+
+  function openAttendanceBatchModal() {
+    if (selectedAttendance.size === 0) return;
+    document.getElementById('att-selected-count').textContent = selectedAttendance.size;
+    document.getElementById('att-batch-modal').classList.remove('hidden');
+  }
+
+  async function batchDeleteAttendance() {
+    if (selectedAttendance.size === 0) return;
+    
+    try {
+      const response = await fetch('/api/attendance/batch', {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(Array.from(selectedAttendance))
+      });
+
+      const result = await response.json();
+      
+      if (response.ok) {
+        showNotification('success', '批量删除成功', result.message);
+        selectedAttendance.clear();
+        document.getElementById('att-batch-modal').classList.add('hidden');
+        loadAttendance();
+      } else {
+        showNotification('error', '批量删除失败', result.message);
+      }
+    } catch (error) {
+      console.error('批量删除考勤记录失败:', error);
+      showNotification('error', '批量删除失败', '网络错误，请稍后重试');
+    }
+  }
+
+
+  function renderLineChart(canvasId, labels, data, label) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    chartInstances[canvasId] = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: label || '趋势',
+          data,
+          borderColor: '#165DFF',
+          backgroundColor: 'rgba(22,93,255,0.15)',
+          tension: 0.3,
+          fill: true
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+    });
+  }
+
+  // ===== 考勤统计功能（用于图表） =====
+  async function loadAttendanceForCharts() {
+    try {
+      const endDate = new Date();
+      const startDate = new Date();
+      startDate.setDate(endDate.getDate() - 29); // 近30天
+      
+      const response = await fetch(`/api/attendance/date-range?startDate=${startDate.toISOString().slice(0,10)}&endDate=${endDate.toISOString().slice(0,10)}`);
+      if (response.ok) {
+        const attendanceData = await response.json();
+        const statusSummary = summarizeAttendanceStatus(attendanceData);
+        renderPieChart('attendance-status-chart', Object.keys(statusSummary), Object.values(statusSummary));
+        const trend = summarizeAttendanceTrend(attendanceData);
+        renderLineChart('attendance-trend-chart', trend.labels, trend.values, '出勤人数');
+      }
+    } catch (error) {
+      console.error('加载考勤数据用于图表失败:', error);
+    }
+  }
+
+  function summarizeAttendanceStatus(records) {
+    const map = {};
+    records.forEach(r => { map[r.status] = (map[r.status] || 0) + 1; });
+    return map;
+  }
+
+  function summarizeAttendanceTrend(records) {
+    const byDate = {};
+    records.forEach(r => {
+      if (!byDate[r.attendanceDate]) byDate[r.attendanceDate] = { total: 0, present: 0 };
+      byDate[r.attendanceDate].total += 1;
+      if (r.status !== '缺勤' && r.status !== '请假') byDate[r.attendanceDate].present += 1;
+    });
+    const labels = Object.keys(byDate).sort();
+    const values = labels.map(d => byDate[d].present);
+    return { labels, values };
+  }
+
+  function renderChinaMapChart(elementId, addressData) {
+    const chartDom = document.getElementById(elementId);
+    const myChart = echarts.init(chartDom);
+
+    const mapData = Object.keys(addressData).map(province => ({
+      name: province.replace(/省|市|自治区|壮族自治区|回族自治区|维吾尔自治区|特别行政区/, ''), // 简化省份名称以匹配地图
+      value: addressData[province]
+    }));
+
+    const option = {
+      tooltip: {
+        trigger: 'item',
+        formatter: '{b}: {c} 人'
+      },
+      visualMap: {
+        min: 0,
+        max: Math.max(...mapData.map(d => d.value), 1), // 避免max为0
+        left: 'left',
+        top: 'bottom',
+        text: ['高', '低'],
+        calculable: true,
+        inRange: {
+          color: ['#E0F3FF', '#165DFF']
+        }
+      },
+      series: [{
+        name: '用户籍贯分布',
+        type: 'map',
+        map: 'china',
+        roam: true,
+        label: { show: false },
+        data: mapData
+      }]
+    };
+    myChart.setOption(option);
+    chartInstances[elementId] = myChart;
+
+    window.addEventListener('resize', () => myChart.resize());
+  }
+
+
+  // ===================================================================================
+  // 新增功能函数
+  // ===================================================================================
+  
+  // 日志管理
+  function loadLogsFromDB() {
+    let logs = localStorage.getItem(LOGS_KEY);
+    if (!logs) {
+      logs = [];
+      localStorage.setItem(LOGS_KEY, JSON.stringify(logs));
+    } else {
+      logs = JSON.parse(logs);
+    }
+    return logs;
+  }
+
+  function saveLogsToDB(logs) {
+    localStorage.setItem(LOGS_KEY, JSON.stringify(logs));
+    allLogs = logs;
+  }
+
+  function logUserAction(action, target, details) {
+    const log = {
+      id: Date.now(),
+      timestamp: new Date().toISOString(),
+      user: '管理员',
+      action: action,
+      target: target,
+      details: details,
+      ip: '127.0.0.1' // 模拟IP地址
+    };
+    allLogs.unshift(log);
+    saveLogsToDB(allLogs);
+  }
+
+  function loadLogs(page = 1) {
+    logsCurrentPage = page;
+    const filteredLogs = filterLogs();
+    const totalLogs = filteredLogs.length;
+    const totalPages = Math.ceil(totalLogs / LOGS_PAGE_SIZE);
+    const startIndex = (logsCurrentPage - 1) * LOGS_PAGE_SIZE;
+    const paginatedLogs = filteredLogs.slice(startIndex, startIndex + LOGS_PAGE_SIZE);
+
+    renderLogsTable(paginatedLogs);
+    renderLogsPagination(totalLogs, totalPages);
+  }
+
+  function filterLogs() {
+    const userFilter = document.getElementById('log-search-user').value.trim().toLowerCase();
+    const actionFilter = document.getElementById('log-search-action').value;
+    const dateFilter = document.getElementById('log-start-date').value;
+
+    return allLogs.filter(log => {
+      const matchUser = !userFilter || log.user.toLowerCase().includes(userFilter);
+      const matchAction = !actionFilter || log.action === actionFilter;
+      const matchDate = !dateFilter || log.timestamp.startsWith(dateFilter);
+      return matchUser && matchAction && matchDate;
+    });
+  }
+
+  function renderLogsTable(logs) {
+    const tableBody = document.getElementById('logs-table-body');
+    tableBody.innerHTML = '';
+    
+    if (logs.length === 0) {
+      tableBody.innerHTML = `<tr><td colspan="6" class="text-center py-10 text-gray-500">暂无日志记录</td></tr>`;
+      return;
+    }
+
+    logs.forEach(log => {
+      const row = document.createElement('tr');
+      const date = new Date(log.timestamp);
+      row.innerHTML = `
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${date.toLocaleString()}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${log.user}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${log.action}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${log.target}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${log.details}</td>
+        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${log.ip}</td>
+      `;
+      tableBody.appendChild(row);
+    });
+  }
+
+  function renderLogsPagination(totalLogs, totalPages) {
+    document.getElementById('total-logs').textContent = totalLogs;
+    document.getElementById('logs-page-info').textContent = `第 ${logsCurrentPage} 页 / 共 ${totalPages > 0 ? totalPages : 1} 页`;
+    document.getElementById('logs-prev-page').disabled = logsCurrentPage === 1;
+    document.getElementById('logs-next-page').disabled = logsCurrentPage === totalPages || totalPages === 0;
+  }
+
+  function clearLogs() {
+    if (confirm('确定要清空所有操作日志吗？此操作不可撤销。')) {
+      allLogs = [];
+      saveLogsToDB(allLogs);
+      loadLogs();
+      logUserAction('导出', '系统', '清空操作日志');
+      showNotification('success', '操作成功', '日志已清空。');
+    }
+  }
+
+  function exportLogs() {
+    const logs = filterLogs();
+    const csvContent = [
+      ['时间', '操作用户', '操作类型', '操作对象', '操作详情', 'IP地址'],
+      ...logs.map(log => [
+        new Date(log.timestamp).toLocaleString(),
+        log.user,
+        log.action,
+        log.target,
+        log.details,
+        log.ip
+      ])
+    ].map(row => row.join(',')).join('\n');
+
+    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `操作日志_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    
+    logUserAction('导出', '系统', '导出操作日志');
+    showNotification('success', '导出成功', '操作日志已导出。');
+  }
+
+  // 导出功能
+  function exportToExcel() {
+    const users = allUsers.map(user => ({
+      'ID': user.Id,
+      '员工号': user.employeeId,
+      '用户名': user.username,
+      '角色': user.Role,
+      '部门': user.Department,
+      '联系方式': user.Link,
+      '籍贯': user.Address,
+      '出生日期': user.birthday
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(users);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, '用户数据');
+    XLSX.writeFile(wb, `用户数据_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    
+    logUserAction('导出', '用户数据', '导出Excel格式用户数据');
+    showNotification('success', '导出成功', '用户数据已导出为Excel文件。');
+  }
+
+  function exportToCSV() {
+    const users = allUsers.map(user => [
+      user.Id,
+      user.employeeId,
+      user.username,
+      user.Role,
+      user.Department,
+      user.Link,
+      user.Address,
+      user.birthday
+    ]);
+
+    const csvContent = [
+      ['ID', '员工号', '用户名', '角色', '部门', '联系方式', '籍贯', '出生日期'],
+      ...users
+    ].map(row => row.join(',')).join('\n');
+
+    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `用户数据_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    
+    logUserAction('导出', '用户数据', '导出CSV格式用户数据');
+    showNotification('success', '导出成功', '用户数据已导出为CSV文件。');
+  }
+
+  // 批量操作
+  function toggleSelectAll() {
+    const selectAll = document.getElementById('select-all');
+    const checkboxes = document.querySelectorAll('.user-checkbox');
+    
+    checkboxes.forEach(checkbox => {
+      checkbox.checked = selectAll.checked;
+      const userId = parseInt(checkbox.dataset.userId);
+      if (selectAll.checked) {
+        selectedUsers.add(userId);
+      } else {
+        selectedUsers.delete(userId);
+      }
+    });
+    
+    updateBatchDeleteButton();
+  }
+
+  function updateBatchDeleteButton() {
+    const batchBtn = document.getElementById('batch-delete-btn');
+    batchBtn.disabled = selectedUsers.size === 0;
+    batchBtn.textContent = selectedUsers.size > 0 ? `批量删除 (${selectedUsers.size})` : '批量删除';
+  }
+
+  function openBatchModal() {
+    if (selectedUsers.size === 0) return;
+    document.getElementById('selected-count').textContent = selectedUsers.size;
+    document.getElementById('batch-modal').classList.remove('hidden');
+  }
+
+  function batchEditDepartment() {
+    const newDept = prompt('请输入新的部门名称:', '');
+    if (!newDept) return;
+    
+    let count = 0;
+    selectedUsers.forEach(userId => {
+      const userIndex = allUsers.findIndex(u => u.Id === userId);
+      if (userIndex > -1) {
+        allUsers[userIndex].Department = newDept;
+        count++;
+      }
+    });
+    
+    saveDataToDB(allUsers);
+    loadUsers(currentPage);
+    selectedUsers.clear();
+    document.getElementById('batch-modal').classList.add('hidden');
+    logUserAction('编辑', '用户数据', `批量修改${count}个用户的部门为${newDept}`);
+    showNotification('success', '操作成功', `已批量修改${count}个用户的部门。`);
+  }
+
+  function batchEditRole() {
+    const newRole = prompt('请输入新的角色:', '');
+    if (!newRole) return;
+    
+    let count = 0;
+    selectedUsers.forEach(userId => {
+      const userIndex = allUsers.findIndex(u => u.Id === userId);
+      if (userIndex > -1) {
+        allUsers[userIndex].Role = newRole;
+        count++;
+      }
+    });
+    
+    saveDataToDB(allUsers);
+    loadUsers(currentPage);
+    selectedUsers.clear();
+    document.getElementById('batch-modal').classList.add('hidden');
+    logUserAction('编辑', '用户数据', `批量修改${count}个用户的角色为${newRole}`);
+    showNotification('success', '操作成功', `已批量修改${count}个用户的角色。`);
+  }
+
+  async function batchDeleteUsers() {
+    if (selectedUsers.size === 0) return;
+    if (!confirm(`确定要删除选中的${selectedUsers.size}个用户吗？此操作不可撤销。`)) return;
+
+    try {
+      const ids = Array.from(selectedUsers);
+      // 顺序删除（也可并发Promise.all）
+      for (const id of ids) {
+        const resp = await fetch(`/api/users/${id}`, { method: 'DELETE' });
+        if (!resp.ok) {
+          const txt = await resp.text();
+          throw new Error(`删除ID=${id}失败：HTTP ${resp.status}: ${txt}`);
+        }
+      }
+      selectedUsers.clear();
+      document.getElementById('batch-modal').classList.add('hidden');
+      await loadUsersFromServer();
+      logUserAction('删除', '用户数据', `批量删除${ids.length}个用户`);
+      showNotification('success', '删除成功', `已删除${ids.length}个用户。`);
+    } catch (error) {
+      console.error('批量删除失败:', error);
+      showNotification('error', '删除失败', error.message);
+    }
+  }
+
+  // 用户详情
+  function showUserDetail(userId) {
+    const user = allUsers.find(u => u.Id === userId);
+    if (!user) return;
+
+    const currentYear = new Date().getFullYear();
+    const birthYear = new Date(user.birthday).getFullYear();
+    const age = currentYear - birthYear;
+
+    document.getElementById('detail-username').textContent = user.username;
+    document.getElementById('detail-employee-id').textContent = user.employeeId;
+    document.getElementById('detail-role').textContent = user.Role;
+    document.getElementById('detail-department').textContent = user.Department;
+    document.getElementById('detail-link').textContent = user.Link;
+    document.getElementById('detail-address').textContent = user.Address;
+    document.getElementById('detail-birthday').textContent = user.birthday;
+    document.getElementById('detail-age').textContent = `${age}岁`;
+
+    // 加载用户最近操作记录
+    loadUserRecentLogs(userId);
+    
+    document.getElementById('user-detail-modal').classList.remove('hidden');
+  }
+
+  function loadUserRecentLogs(userId) {
+    const user = allUsers.find(u => u.Id === userId);
+    if (!user) return;
+
+    const userLogs = allLogs.filter(log => 
+      log.details.includes(user.username) || 
+      log.target === user.username
+    ).slice(0, 5);
+
+    const logsContainer = document.getElementById('user-recent-logs');
+    logsContainer.innerHTML = '';
+
+    if (userLogs.length === 0) {
+      logsContainer.innerHTML = '<p class="text-gray-500 text-sm">暂无操作记录</p>';
+      return;
+    }
+
+    userLogs.forEach(log => {
+      const logItem = document.createElement('div');
+      logItem.className = 'text-sm text-gray-600 border-l-2 border-gray-200 pl-3';
+      logItem.innerHTML = `
+        <div class="flex justify-between">
+          <span>${log.action} - ${log.details}</span>
+          <span class="text-xs text-gray-400">${new Date(log.timestamp).toLocaleString()}</span>
+        </div>
+      `;
+      logsContainer.appendChild(logItem);
+    });
+  }
+
+  // 主题切换
+  function toggleTheme() {
+    isDarkTheme = !isDarkTheme;
+    document.documentElement.classList.toggle('dark', isDarkTheme);
+    localStorage.setItem('darkTheme', isDarkTheme);
+    
+    const themeIcon = document.querySelector('#theme-toggle i');
+    themeIcon.className = isDarkTheme ? 'fa fa-sun-o mr-1' : 'fa fa-moon-o mr-1';
+    
+    showNotification('info', '主题切换', isDarkTheme ? '已切换到深色主题' : '已切换到浅色主题');
+  }
+
+  // 设置管理
+  function loadSettings() {
+    const darkTheme = localStorage.getItem('darkTheme') === 'true';
+    const pageSize = localStorage.getItem('pageSize') || '15';
+    const autoRefresh = localStorage.getItem('autoRefresh') !== 'false';
+    const dataRetention = localStorage.getItem('dataRetention') || '90';
+
+    isDarkTheme = darkTheme;
+    if (darkTheme) {
+      document.documentElement.classList.add('dark');
+      document.querySelector('#theme-toggle i').className = 'fa fa-sun-o mr-1';
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.querySelector('#theme-toggle i').className = 'fa fa-moon-o mr-1';
+    }
+
+    PAGE_SIZE = parseInt(pageSize);
+    document.getElementById('page-size-select').value = pageSize;
+    document.getElementById('auto-refresh-toggle').checked = autoRefresh;
+    document.getElementById('data-retention-select').value = dataRetention;
+  }
+
+  function saveSettings() {
+    const pageSize = document.getElementById('page-size-select').value;
+    const autoRefresh = document.getElementById('auto-refresh-toggle').checked;
+    const dataRetention = document.getElementById('data-retention-select').value;
+
+    localStorage.setItem('pageSize', pageSize);
+    localStorage.setItem('autoRefresh', autoRefresh);
+    localStorage.setItem('dataRetention', dataRetention);
+
+    PAGE_SIZE = parseInt(pageSize);
+    loadUsers(currentPage);
+    
+    logUserAction('编辑', '系统设置', '保存系统设置');
+    showNotification('success', '设置已保存', '系统设置已更新。');
+  }
+
+  function resetSettings() {
+    if (confirm('确定要重置所有设置吗？')) {
+      localStorage.removeItem('pageSize');
+      localStorage.removeItem('autoRefresh');
+      localStorage.removeItem('dataRetention');
+      localStorage.removeItem('darkTheme');
+      
+      loadSettings();
+      loadUsers(currentPage);
+      
+      logUserAction('编辑', '系统设置', '重置系统设置');
+      showNotification('success', '设置已重置', '所有设置已恢复默认值。');
+    }
+  }
+
+  // ===================================================================================
+  // 工具函数
+  // ===================================================================================
+  function showNotification(type, title, message) {
+    const notification = document.getElementById('notification');
+    const icon = document.querySelector('#notification-icon i');
+    const iconContainer = document.getElementById('notification-icon');
+
+    document.getElementById('notification-title').textContent = title;
+    document.getElementById('notification-message').textContent = message;
+
+    iconContainer.className = 'w-8 h-8 rounded-full flex items-center justify-center mr-3'; // Reset
+    icon.className = 'fa text-white'; // Reset
+
+    switch (type) {
+      case 'success':
+        iconContainer.classList.add('bg-success');
+        icon.classList.add('fa-check');
+        break;
+      case 'error':
+        iconContainer.classList.add('bg-danger');
+        icon.classList.add('fa-times');
+        break;
+      case 'info':
+        iconContainer.classList.add('bg-primary');
+        icon.classList.add('fa-info');
+        break;
+    }
+
+    notification.classList.remove('translate-x-[150%]');
+    setTimeout(() => {
+      notification.classList.add('translate-x-[150%]');
+    }, 3000);
+  }
+</script>
+</body>
+</html>
